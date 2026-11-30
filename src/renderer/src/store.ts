@@ -1,0 +1,105 @@
+import { useSyncExternalStore, type ReactNode } from 'react';
+import type { AccountView, AgentInfo, AgentUsage, PackageInfo, ScanProgress, SessionListResult, Settings, ShellOption, StatsView, TerminalInfo, WorkspaceListResult } from '../../shared/protocol';
+
+export interface DialogAction {
+  label: string;
+  value: string;
+  kind?: 'accent' | 'danger';
+}
+
+export interface DialogState {
+  title: string;
+  body: ReactNode;
+  actions: DialogAction[];
+  resolve: (v: string | null) => void;
+}
+
+export interface TabState extends TerminalInfo {
+  /** 정상 종료를 기다리는 중 */
+  closing?: boolean;
+}
+
+export interface State {
+  ready: boolean;
+  packages: PackageInfo[];
+  /** 좌측 목록용(검색어 없음) */
+  all: SessionListResult;
+  /** 우측 워크스페이스 목록(검색어 적용) */
+  ws: WorkspaceListResult;
+  query: string;
+  scan: ScanProgress;
+  tabs: TabState[];
+  activeTab?: number;
+  settings?: Settings;
+  agents: AgentInfo[];
+  shells: ShellOption[];
+  leftHidden: boolean;
+  rightHidden: boolean;
+  /** 작업 중인 에이전트 수 (절전 방지) */
+  working: number;
+  foldedL: ReadonlySet<string>;
+  foldedR: ReadonlySet<string>;
+  settingsOpen: boolean;
+  /** 설정 창을 열 때 보여줄 분류 */
+  settingsSection: string;
+  /** 구독 사용량 (F6-1) */
+  usage: AgentUsage[];
+  /** 통계 및 사용량 (F5-5). 설정 화면을 열 때 받아 온다 */
+  stats?: StatsView;
+  accounts: AccountView[];
+  /** 사용자가 닫은 '읽지 못한 파일' 알림의 건수. 건수가 바뀌면 다시 보인다 */
+  noticeDismissed: number;
+  dialog?: DialogState;
+  toast?: { text: string; seq: number };
+}
+
+const emptyList: SessionListResult = { sessions: [], scanning: true, failedCount: 0 };
+
+let state: State = {
+  ready: false,
+  packages: [],
+  all: emptyList,
+  ws: { path: '', missing: false, groups: [], scanning: true, failedCount: 0 },
+  query: '',
+  scan: { scanning: true, done: 0, total: 0, failedCount: 0 },
+  tabs: [],
+  agents: [],
+  shells: [],
+  leftHidden: false,
+  rightHidden: false,
+  working: 0,
+  foldedL: new Set(),
+  foldedR: new Set(),
+  settingsOpen: false,
+  settingsSection: 'agents',
+  usage: [],
+  accounts: [],
+  noticeDismissed: 0,
+};
+
+const subs = new Set<() => void>();
+
+export const getState = () => state;
+
+export function setState(patch: Partial<State> | ((s: State) => Partial<State>)): void {
+  const p = typeof patch === 'function' ? patch(state) : patch;
+  state = { ...state, ...p };
+  subs.forEach((fn) => fn());
+}
+
+export function useStore<T>(select: (s: State) => T): T {
+  return useSyncExternalStore(
+    (fn) => {
+      subs.add(fn);
+      return () => subs.delete(fn);
+    },
+    () => select(state),
+  );
+}
+
+export function toggleIn(set: ReadonlySet<string>, key: string): Set<string> {
+  const next = new Set(set);
+  if (next.has(key)) next.delete(key);
+  else next.add(key);
+  return next;
+}

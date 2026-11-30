@@ -1,0 +1,11 @@
+node_modules/
+out/
+dist/
+*.log
+.claude/
+.idea/
+design/
+planning/
+release/
+scripts/
+spike/

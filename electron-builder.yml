@@ -1,0 +1,61 @@
+# 설치 파일 설정 (미결 23). Windows: NSIS 사용자별 설치(관리자 권한 불필요), 코드 서명 없음, 자동 업데이트 없음.
+appId: com.catherder.app
+productName: CatHerder
+copyright: CatHerder
+directories:
+  output: dist
+  buildResources: build
+
+# node-pty는 네이티브 파일과 워커 스크립트를 __dirname 기준으로 찾아 asar 안에서는 경로가 깨질 수 있다.
+# 묶지 않고 그대로 둔다(제품 의존성은 node-pty, better-sqlite3 두 개뿐이라 파일 수 부담이 작다).
+asar: false
+# 두 모듈 모두 사전 빌드(N-API)를 쓰므로 Electron용으로 다시 컴파일하지 않는다(스파이크 4장)
+npmRebuild: false
+nodeGypRebuild: false
+
+files:
+  - out/**
+  - package.json
+  - "!**/*.map"
+  - "!**/*.{pdb,md,gyp,gypi,cc,cpp,h,c}"
+  - "!node_modules/node-pty/{src,deps,scripts,typings,third_party}/**"
+  - "!node_modules/node-pty/node_modules/**"
+  - "!node_modules/better-sqlite3/{deps,src}/**"
+  - "!node_modules/node-addon-api/**"
+
+# 동봉 폰트(Cascadia Mono)의 SIL OFL 1.1 라이선스는 폰트와 함께 배포해야 한다
+extraResources:
+  - from: node_modules/@fontsource/cascadia-mono/LICENSE
+    to: licenses/CascadiaMono-OFL-1.1.txt
+
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  icon: build/icon.ico
+  # Windows용 설치 파일에는 다른 OS의 네이티브 파일을 넣지 않는다
+  files:
+    - "!node_modules/node-pty/prebuilds/{darwin-*,linux-*,win32-arm64}/**"
+    - "!node_modules/better-sqlite3/prebuilds/{darwin-*,linux*,win32-arm64}.node"
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowElevation: false
+  allowToChangeInstallationDirectory: false
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: CatHerder
+  uninstallDisplayName: CatHerder
+  # 제거해도 설정·패키지 목록(%APPDATA%\CatHerder)은 남긴다
+  deleteAppDataOnUninstall: false
+  artifactName: CatHerder-Setup-${version}.${ext}
+  runAfterFinish: true
+
+# macOS (미검증, 추후 개발): 코드 서명·공증이 없으면 실행이 막히므로 배포 전에 반드시 설정해야 한다
+mac:
+  target:
+    - target: dmg
+      arch: [arm64, x64]
+  icon: build/icon.png
+  category: public.app-category.developer-tools

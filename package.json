@@ -1,0 +1,49 @@
+{
+  "name": "catherder",
+  "productName": "CatHerder",
+  "version": "0.3.3",
+  "private": true,
+  "description": "Claude Code·Codex·Gemini CLI 세션 관리 데스크톱 앱",
+  "author": "CatHerder",
+  "main": "./out/main/index.js",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
+    "test": "vitest run",
+    "check:boundary": "node scripts/check-boundary.mjs",
+    "verify:parser": "vitest run -c vitest.verify.config.mts",
+    "icon": "node scripts/make-icon.mjs",
+    "dist:win": "npm run check:boundary && npm run typecheck && npm test && electron-vite build && electron-builder --win --x64"
+  },
+  "dependencies": {
+    "better-sqlite3": "13.2.0",
+    "node-pty": "1.1.0"
+  },
+  "devDependencies": {
+    "@fontsource/cascadia-mono": "^5.3.0",
+    "@resvg/resvg-js": "^2.6.2",
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/addon-webgl": "^0.19.0",
+    "@xterm/xterm": "^6.0.0",
+    "electron": "45.5.0",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^6.0.0",
+    "png-to-ico": "^3.0.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
+  },
+  "allowScripts": {
+    "better-sqlite3": false,
+    "node-pty": false,
+    "electron-winstaller": false
+  }
+}
