@@ -1,7 +1,7 @@
 # 설치 파일 설정 (미결 23). Windows: NSIS 사용자별 설치(관리자 권한 불필요), 코드 서명 없음, 자동 업데이트 없음.
 appId: com.catherder.app
 productName: CatHerder
-copyright: CatHerder
+copyright: Copyright © 2026 JunYong96
 directories:
   output: dist
   buildResources: build

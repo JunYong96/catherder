@@ -1,10 +1,11 @@
 {
   "name": "catherder",
   "productName": "CatHerder",
-  "version": "0.3.3",
+  "version": "1.0.0",
   "private": true,
-  "description": "Claude Code·Codex·Gemini CLI 세션 관리 데스크톱 앱",
-  "author": "CatHerder",
+  "description": "AI 코딩 에이전트(Claude Code) 세션 관리 데스크톱 앱",
+  "author": "JunYong96",
+  "license": "UNLICENSED",
   "main": "./out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",
