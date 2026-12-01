@@ -21,6 +21,9 @@ interface CatHerderBridge {
   setZoom(factor: number): void;
 }
 
+/** 앱 버전(package.json). 빌드 때 electron.vite.config.ts의 define으로 채운다 */
+declare const __APP_VERSION__: string;
+
 interface Window {
   catherder: CatHerderBridge;
 }

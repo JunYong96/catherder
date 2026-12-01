@@ -376,6 +376,7 @@ export function SettingsDialog() {
         <div className="dlg-body">
           <nav className="dlg-nav">
             {SECTIONS.map((s) => <button key={s.id} data-sec={s.id} className={s.id === sec ? 'active' : ''} onClick={() => setSec(s.id)}>{t(s.label)}</button>)}
+            <div className="app-ver" data-app-version>CatHerder {__APP_VERSION__}</div>
           </nav>
           <div className="dlg-content">{SECTIONS.find((s) => s.id === sec)?.render()}</div>
         </div>
