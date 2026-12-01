@@ -2,12 +2,12 @@
 
 여러 폴더(패키지)에 흩어진 AI 코딩 에이전트 세션을 한곳에서 찾아 보고, 앱 안의 터미널에서 바로 이어 실행하는 데스크톱 앱이다.
 
-- 현재 버전: 0.3.3 (3차, **Windows**, 에이전트는 **Claude Code**)
+- 현재 버전: 1.0.0 (**Windows**, 에이전트는 **Claude Code**)
 - macOS, Codex, Gemini CLI는 이후 버전에서 지원한다.
 
 ## 설치 (Windows)
 
-1. `release/0.3.3/CatHerder-Setup-0.3.3.exe`를 실행한다(이전 버전 위에 그대로 설치하면 설정이 유지된다). 관리자 권한 없이 사용자 폴더(`%LOCALAPPDATA%\Programs\CatHerder`)에 설치된다.
+1. `release/1.0.0/CatHerder-Setup-1.0.0.exe`를 실행한다(이전 버전 위에 그대로 설치하면 설정이 유지된다). 관리자 권한 없이 사용자 폴더(`%LOCALAPPDATA%\Programs\CatHerder`)에 설치된다.
 2. 코드 서명이 없어 SmartScreen 경고가 뜨면 **추가 정보 → 실행**을 누른다.
 3. 시작 메뉴 또는 바탕화면의 **CatHerder**로 실행한다.
 4. 제거: Windows 설정 → 앱 → CatHerder. 설정과 패키지 목록(`%APPDATA%\CatHerder`)은 남는다.
