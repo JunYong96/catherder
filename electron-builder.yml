@@ -33,8 +33,18 @@ win:
     - target: nsis
       arch: [x64]
   icon: build/icon.ico
-  # Windows용 설치 파일에는 다른 OS의 네이티브 파일을 넣지 않는다
+  # 플랫폼별 files는 위의 files를 대체한다(합쳐지지 않음). 그래서 포함 목록을 여기에도 모두 적는다.
+  # 빠뜨리면 프로젝트 전체(release/ 설치 파일 포함)가 앱에 들어간다.
   files:
+    - out/**
+    - package.json
+    - "!**/*.map"
+    - "!**/*.{pdb,md,gyp,gypi,cc,cpp,h,c}"
+    - "!node_modules/node-pty/{src,deps,scripts,typings,third_party}/**"
+    - "!node_modules/node-pty/node_modules/**"
+    - "!node_modules/better-sqlite3/{deps,src}/**"
+    - "!node_modules/node-addon-api/**"
+    # Windows용 설치 파일에는 다른 OS의 네이티브 파일을 넣지 않는다
     - "!node_modules/node-pty/prebuilds/{darwin-*,linux-*,win32-arm64}/**"
     - "!node_modules/better-sqlite3/prebuilds/{darwin-*,linux*,win32-arm64}.node"
 
