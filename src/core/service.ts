@@ -5,7 +5,7 @@ import {
   AGENT_NAMES, PROTOCOL_VERSION, UUID_RE,
   type AgentId, type AgentInfo, type EventName, type Events, type Methods, type MethodName, type Notifies, type NotifyName,
   type DeleteTargetResult, type ResumeResult, type SessionListResult, type SessionView, type ShellOption, type StatsView, type TerminalInfo,
-  type StartSessionResult, type WorkspaceGroup, type WorkspaceListResult,
+  type SessionSummary, type StartSessionResult, type WorkspaceGroup, type WorkspaceListResult,
 } from '../shared/protocol';
 import { readClaudeAccount } from './agents/claude/account';
 import { defaultClaudeHome, type ClaudeHome } from './agents/claude/home';
@@ -256,7 +256,7 @@ export class CoreService implements RpcHandler {
     });
     const progress = this.index.scanProgress;
     return {
-      sessions: rows.map((r) => this.toView(r, keys.get(r.normCwd)!)),
+      sessions: rows.map((r) => this.toSummary(r, keys.get(r.normCwd)!)),
       scanning: progress.scanning,
       failedCount: progress.failedCount,
     };
@@ -316,11 +316,15 @@ export class CoreService implements RpcHandler {
   }
 
   private toView(s: IndexedSession, packageId: string): SessionView {
+    return { ...this.toSummary(s, packageId), firstPrompt: s.firstPrompt };
+  }
+
+  private toSummary(s: IndexedSession, packageId: string): SessionSummary {
     const live = this.live.find((l) => l.sessionId === s.id);
     const available = this.liveAvailable.get(s.agent) ?? false;
     const terminalId = this.terminalOf(s.id, live);
     return {
-      id: s.id, agent: s.agent, packageId, startCwd: s.startCwd, branch: s.branch, title: s.title, firstPrompt: s.firstPrompt,
+      id: s.id, agent: s.agent, packageId, startCwd: s.startCwd, branch: s.branch, title: s.title,
       model: s.model, turnCount: s.turnCount, lastActivityAt: s.lastActivityAt,
       runtime: !available ? 'unknown' : live ? ({ busy: 'working', idle: 'idle', waiting: 'waiting' } as const)[live.status] : 'stopped',
       // 판정 전(owner 없음)이면 차단하지 않는다. 확실히 앱 밖인 경우만 외부로 본다

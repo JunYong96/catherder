@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, type KeyboardEvent } from 'react';
-import type { PackageInfo, SessionView } from '../../../shared/protocol';
+import type { PackageInfo, SessionSummary } from '../../../shared/protocol';
 import { activateSession, addPackageFlow, removePackage, startSessionFlow } from '../actions';
 import { activeFoldKeys, branchKey, clearOverrides, isOpen, packageKey } from '../fold';
 import { age, initials, shortModel } from '../format';
@@ -21,7 +21,7 @@ export const foldProps = (onToggle: () => void) => ({
   },
 });
 
-function SessionRow({ s, indent }: { s: SessionView; indent: 1 | 2 }) {
+function SessionRow({ s, indent }: { s: SessionSummary; indent: 1 | 2 }) {
   const t = useT();
   return (
     <div className={`sess ${indent === 1 ? 'nobranch' : ''}`} role="button" tabIndex={0} title={s.title}
@@ -40,12 +40,12 @@ function SessionRow({ s, indent }: { s: SessionView; indent: 1 | 2 }) {
 const setOpen = (key: string, open: boolean) => setState((s) => ({ openL: new Map(s.openL).set(key, open) }));
 
 /** 펼쳐진 패키지의 본문. 접힌 패키지는 마운트하지 않으므로 그룹핑·정렬도 하지 않는다 */
-function PackageBody({ p, sessions, active, openL }: { p: PackageInfo; sessions: SessionView[]; active: ReadonlySet<string>; openL: ReadonlyMap<string, boolean> }) {
+function PackageBody({ p, sessions, active, openL }: { p: PackageInfo; sessions: SessionSummary[]; active: ReadonlySet<string>; openL: ReadonlyMap<string, boolean> }) {
   const t = useT();
   // 브랜치별로 묶고 최근 활동순으로 정렬한다. 브랜치 기록이 없는 세션은 패키지 바로 아래에 둔다 (F2-3)
   const { branches, loose } = useMemo(() => {
-    const map = new Map<string, SessionView[]>();
-    const loose: SessionView[] = [];
+    const map = new Map<string, SessionSummary[]>();
+    const loose: SessionSummary[] = [];
     for (const s of sessions) {
       if (!s.branch) loose.push(s);
       else {
@@ -80,7 +80,7 @@ function PackageBody({ p, sessions, active, openL }: { p: PackageInfo; sessions:
   );
 }
 
-function PackageGroup({ p, sessions, active }: { p: PackageInfo; sessions: SessionView[]; active: ReadonlySet<string> }) {
+function PackageGroup({ p, sessions, active }: { p: PackageInfo; sessions: SessionSummary[]; active: ReadonlySet<string> }) {
   const t = useT();
   const openL = useStore((s) => s.openL);
   const pk = packageKey(p.id);
@@ -110,7 +110,7 @@ export function PackagePanel() {
   const all = useStore((s) => s.all);
   const ready = useStore((s) => s.ready);
   const byPkg = useMemo(() => {
-    const m = new Map<string, SessionView[]>();
+    const m = new Map<string, SessionSummary[]>();
     for (const s of all.sessions) {
       const list = m.get(s.packageId);
       if (list) list.push(s);

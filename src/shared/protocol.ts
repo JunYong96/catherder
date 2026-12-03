@@ -39,8 +39,11 @@ export interface SessionView {
   terminalId?: number;
 }
 
+/** 좌측 목록용. 첫 프롬프트는 우측 카드 미리보기에만 쓰이므로 싣지 않는다 */
+export type SessionSummary = Omit<SessionView, 'firstPrompt'>;
+
 export interface SessionListResult {
-  sessions: SessionView[];
+  sessions: SessionSummary[];
   scanning: boolean;
   /** 읽지 못해 제외한 세션 파일 수 (F7-2) */
   failedCount: number;

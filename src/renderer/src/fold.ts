@@ -1,14 +1,14 @@
-import type { SessionView } from '../../shared/protocol';
+import type { SessionSummary } from '../../shared/protocol';
 
 /** 실행 중이거나 앱 탭으로 열려 있는 세션. 상태를 읽지 못한 세션(unknown)은 탭이 없으면 활성으로 보지 않는다 */
-export const isActiveSession = (s: Pick<SessionView, 'runtime' | 'terminalId'>): boolean =>
+export const isActiveSession = (s: Pick<SessionSummary, 'runtime' | 'terminalId'>): boolean =>
   s.runtime === 'working' || s.runtime === 'idle' || s.runtime === 'waiting' || s.terminalId !== undefined;
 
 export const packageKey = (packageId: string): string => `p:${packageId}`;
 export const branchKey = (packageId: string, branch: string): string => `b:${packageId}|${branch}`;
 
 /** 활성 세션을 가진 패키지·브랜치의 접기 키. 브랜치 기록이 없는 세션은 패키지만 해당한다 */
-export function activeFoldKeys(sessions: readonly SessionView[]): Set<string> {
+export function activeFoldKeys(sessions: readonly SessionSummary[]): Set<string> {
   const keys = new Set<string>();
   for (const s of sessions) {
     if (!isActiveSession(s)) continue;
