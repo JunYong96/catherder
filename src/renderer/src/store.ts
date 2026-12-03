@@ -37,7 +37,8 @@ export interface State {
   rightHidden: boolean;
   /** 작업 중인 에이전트 수 (절전 방지) */
   working: number;
-  foldedL: ReadonlySet<string>;
+  /** 좌측 패키지·브랜치의 사용자 지정 펼침 상태(true=펼침). 지정이 없으면 활성 세션 유무를 따른다 */
+  openL: ReadonlyMap<string, boolean>;
   foldedR: ReadonlySet<string>;
   settingsOpen: boolean;
   /** 설정 창을 열 때 보여줄 분류 */
@@ -68,7 +69,7 @@ let state: State = {
   leftHidden: false,
   rightHidden: false,
   working: 0,
-  foldedL: new Set(),
+  openL: new Map(),
   foldedR: new Set(),
   settingsOpen: false,
   settingsSection: 'agents',

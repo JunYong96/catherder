@@ -1,10 +1,11 @@
-import { useMemo, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useRef, type KeyboardEvent } from 'react';
 import type { PackageInfo, SessionView } from '../../../shared/protocol';
 import { activateSession, addPackageFlow, removePackage, startSessionFlow } from '../actions';
+import { activeFoldKeys, branchKey, clearOverrides, isOpen, packageKey } from '../fold';
 import { age, initials, shortModel } from '../format';
 import { useT } from '../i18n';
 import { AgentIcon, Chevron, Icon, Logo, StatusIcon } from '../icons';
-import { setState, toggleIn, useStore } from '../store';
+import { setState, useStore } from '../store';
 import { Skeleton } from './Skeleton';
 
 /** 접기 헤더: 클릭과 Enter/Space로 접고 편다 */
@@ -35,25 +36,59 @@ function SessionRow({ s, indent }: { s: SessionView; indent: 1 | 2 }) {
   );
 }
 
-function PackageGroup({ p, sessions }: { p: PackageInfo; sessions: SessionView[] }) {
+/** 사용자가 직접 접거나 편 상태를 기록한다. 이후에는 활성 세션 유무보다 이 값이 우선한다 */
+const setOpen = (key: string, open: boolean) => setState((s) => ({ openL: new Map(s.openL).set(key, open) }));
+
+/** 펼쳐진 패키지의 본문. 접힌 패키지는 마운트하지 않으므로 그룹핑·정렬도 하지 않는다 */
+function PackageBody({ p, sessions, active, openL }: { p: PackageInfo; sessions: SessionView[]; active: ReadonlySet<string>; openL: ReadonlyMap<string, boolean> }) {
   const t = useT();
-  const foldedL = useStore((s) => s.foldedL);
-  const pk = `p:${p.id}`;
-  const pOpen = !foldedL.has(pk);
   // 브랜치별로 묶고 최근 활동순으로 정렬한다. 브랜치 기록이 없는 세션은 패키지 바로 아래에 둔다 (F2-3)
   const { branches, loose } = useMemo(() => {
     const map = new Map<string, SessionView[]>();
     const loose: SessionView[] = [];
     for (const s of sessions) {
       if (!s.branch) loose.push(s);
-      else map.set(s.branch, [...(map.get(s.branch) ?? []), s]);
+      else {
+        const list = map.get(s.branch);
+        if (list) list.push(s);
+        else map.set(s.branch, [s]);
+      }
     }
     return { branches: [...map].sort((a, b) => b[1][0].lastActivityAt - a[1][0].lastActivityAt), loose };
   }, [sessions]);
 
   return (
+    <>
+      {branches.map(([b, list]) => {
+        const bk = branchKey(p.id, b);
+        const bOpen = isOpen(openL.get(bk), active.has(bk));
+        return (
+          <div key={b}>
+            <div className="branch fold" {...foldProps(() => setOpen(bk, !bOpen))}>
+              <Chevron open={bOpen} />
+              <Icon name="branch" />
+              <span className="bname" title={b}>{b}</span>
+              {bOpen ? <span className="time">{age(list[0].lastActivityAt)}</span> : <span className="badge">{list.length}</span>}
+            </div>
+            {bOpen && list.map((s) => <SessionRow key={s.id} s={s} indent={2} />)}
+          </div>
+        );
+      })}
+      {loose.map((s) => <SessionRow key={s.id} s={s} indent={1} />)}
+      {!sessions.length && <div className="branch time">{t('noSessionsShort')}</div>}
+    </>
+  );
+}
+
+function PackageGroup({ p, sessions, active }: { p: PackageInfo; sessions: SessionView[]; active: ReadonlySet<string> }) {
+  const t = useT();
+  const openL = useStore((s) => s.openL);
+  const pk = packageKey(p.id);
+  const pOpen = isOpen(openL.get(pk), active.has(pk));
+
+  return (
     <div className={`pkg ${p.missing ? 'missing' : ''}`}>
-      <div className="pkg-head fold" {...foldProps(() => setState((s) => ({ foldedL: toggleIn(s.foldedL, pk) })))}>
+      <div className="pkg-head fold" {...foldProps(() => setOpen(pk, !pOpen))}>
         <Chevron open={pOpen} />
         <span className="avatar">{initials(p.displayName)}</span>
         <span className="name" title={p.path}>{p.displayName}</span>
@@ -64,27 +99,7 @@ function PackageGroup({ p, sessions }: { p: PackageInfo; sessions: SessionView[]
         <button className="icon-btn del" title={t('pkgRemove')}
           onClick={(e) => { e.stopPropagation(); void removePackage(p.id); }}><Icon name="x" /></button>
       </div>
-      {pOpen && (
-        <>
-          {branches.map(([b, list]) => {
-            const bk = `b:${p.id}|${b}`;
-            const bOpen = !foldedL.has(bk);
-            return (
-              <div key={b}>
-                <div className="branch fold" {...foldProps(() => setState((s) => ({ foldedL: toggleIn(s.foldedL, bk) })))}>
-                  <Chevron open={bOpen} />
-                  <Icon name="branch" />
-                  <span className="bname" title={b}>{b}</span>
-                  {bOpen ? <span className="time">{age(list[0].lastActivityAt)}</span> : <span className="badge">{list.length}</span>}
-                </div>
-                {bOpen && list.map((s) => <SessionRow key={s.id} s={s} indent={2} />)}
-              </div>
-            );
-          })}
-          {loose.map((s) => <SessionRow key={s.id} s={s} indent={1} />)}
-          {!sessions.length && <div className="branch time">{t('noSessionsShort')}</div>}
-        </>
-      )}
+      {pOpen && <PackageBody p={p} sessions={sessions} active={active} openL={openL} />}
     </div>
   );
 }
@@ -96,9 +111,26 @@ export function PackagePanel() {
   const ready = useStore((s) => s.ready);
   const byPkg = useMemo(() => {
     const m = new Map<string, SessionView[]>();
-    for (const s of all.sessions) m.set(s.packageId, [...(m.get(s.packageId) ?? []), s]);
+    for (const s of all.sessions) {
+      const list = m.get(s.packageId);
+      if (list) list.push(s);
+      else m.set(s.packageId, [s]);
+    }
     return m;
   }, [all]);
+  const active = useMemo(() => activeFoldKeys(all.sessions), [all]);
+
+  // 새로 활성이 된 패키지·브랜치는 사용자가 닫아 두었더라도 다시 펼친다
+  const prevActive = useRef<ReadonlySet<string>>(new Set());
+  useEffect(() => {
+    const fresh = [...active].filter((k) => !prevActive.current.has(k));
+    prevActive.current = active;
+    if (!fresh.length) return;
+    setState((s) => {
+      const openL = clearOverrides(s.openL, fresh);
+      return openL === s.openL ? {} : { openL };
+    });
+  }, [active]);
 
   let body;
   if (!ready) body = <Skeleton rows={6} />;
@@ -112,7 +144,7 @@ export function PackagePanel() {
       </div>
     );
   } else if (all.scanning && !all.sessions.length) body = <Skeleton rows={6} />;
-  else body = packages.map((p) => <PackageGroup key={p.id} p={p} sessions={byPkg.get(p.id) ?? []} />);
+  else body = packages.map((p) => <PackageGroup key={p.id} p={p} sessions={byPkg.get(p.id) ?? []} active={active} />);
 
   return (
     <aside className="panel left">
