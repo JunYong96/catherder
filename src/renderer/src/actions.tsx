@@ -90,12 +90,16 @@ function scheduleRefresh(): void {
 
 export async function refreshLists(): Promise<void> {
   const q = getState().query;
+  // 우측 패널이 숨겨져 있으면 워크스페이스 목록은 요청하지 않는다. 다시 열 때 갱신한다(setPanelHidden)
+  const wantWs = !getState().rightHidden;
   try {
-    const all = await core.request('sessions.list', { query: '' });
-    const ws = await core.request('workspace.list', { query: q });
+    const [all, ws] = await Promise.all([
+      core.request('sessions.list', { query: '' }),
+      wantWs ? core.request('workspace.list', { query: q }) : undefined,
+    ]);
     // 렌더러가 연결되기 전에 끝난 스캔의 완료 이벤트는 받지 못하므로 목록 결과로 스캔 상태를 맞춘다
     const scan = { ...getState().scan, scanning: all.scanning, failedCount: all.failedCount };
-    if (getState().query === q) setState({ all, ws, scan });
+    if (ws && getState().query === q) setState({ all, ws, scan });
     else setState({ all, scan });
   } catch (err) {
     fail(err);
@@ -144,6 +148,7 @@ function applySettings(settings: Settings): void {
 /** 좌·우 패널 숨김. 다음 실행에도 유지한다 */
 export function setPanelHidden(side: 'left' | 'right', hidden: boolean): void {
   setState(side === 'left' ? { leftHidden: hidden } : { rightHidden: hidden });
+  if (side === 'right' && !hidden) scheduleRefresh(); // 숨겨 둔 동안 건너뛴 워크스페이스 목록을 가져온다
   void updateSettings({ layout: side === 'left' ? { leftHidden: hidden } : { rightHidden: hidden } });
 }
 

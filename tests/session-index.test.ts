@@ -4,7 +4,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { AgentAdapter, ParsedSession, SessionFileRef } from '../src/core/agents/types';
 import { normalizeWinPath } from '../src/core/platform/win32';
-import { SessionIndex } from '../src/core/session-index';
+import { reparseWaitMs, SessionIndex } from '../src/core/session-index';
 
 /** 파일 목록과 파싱 결과를 직접 정하는 가짜 어댑터 */
 function fakeAdapter(files: Map<string, { ref: SessionFileRef; parsed: ParsedSession | null | Error }>) {
@@ -29,6 +29,21 @@ function fakeAdapter(files: Map<string, { ref: SessionFileRef; parsed: ParsedSes
 
 const session = (id: string, cwd: string, title: string, last: number, extra: Partial<ParsedSession> = {}): ParsedSession => ({
   id, startCwd: cwd, title, firstPrompt: `${title} 프롬프트`, turnCount: 3, lastActivityAt: last, ...extra,
+});
+
+describe('큰 세션 파일의 재파싱 간격', () => {
+  const MB = 1024 * 1024;
+  it('작은 파일은 기다리지 않는다', () => {
+    expect(reparseWaitMs(MB - 1, 1000, 1001)).toBe(0);
+  });
+  it('큰 파일이라도 처음 파싱하는 것이면 기다리지 않는다', () => {
+    expect(reparseWaitMs(30 * MB, undefined, 1001)).toBe(0);
+  });
+  it('큰 파일은 직전 파싱 후 10초가 지날 때까지 남은 시간만큼 기다린다', () => {
+    expect(reparseWaitMs(MB, 1000, 4000)).toBe(7000);
+    expect(reparseWaitMs(MB, 1000, 11000)).toBe(0);
+    expect(reparseWaitMs(MB, 1000, 20000)).toBe(0);
+  });
 });
 
 describe('SessionIndex', () => {

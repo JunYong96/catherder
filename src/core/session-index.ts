@@ -8,6 +8,15 @@ import type { AgentAdapter, ParsedSession, SessionFileRef } from './agents/types
 const SCHEMA_VERSION = 1;
 const PARSE_CONCURRENCY = 4;
 const WATCH_DEBOUNCE_MS = 1500;
+/** 이 크기 이상인 세션 파일은 같은 파일을 REPARSE_MIN_INTERVAL_MS보다 자주 다시 파싱하지 않는다. 작업 중인 세션은 기록이 계속 덧붙어 매번 파일 전체를 읽게 된다 */
+const LARGE_FILE_BYTES = 1024 * 1024;
+const REPARSE_MIN_INTERVAL_MS = 10_000;
+
+/** 큰 파일의 직전 파싱 후 더 기다려야 하는 시간(ms). 0이면 바로 파싱한다 */
+export function reparseWaitMs(size: number, lastParsedAt: number | undefined, now: number): number {
+  if (size < LARGE_FILE_BYTES || lastParsedAt === undefined) return 0;
+  return Math.max(0, lastParsedAt + REPARSE_MIN_INTERVAL_MS - now);
+}
 
 export interface IndexedSession extends ParsedSession {
   agent: AgentId;
@@ -44,6 +53,9 @@ export class SessionIndex {
   private watchers: fs.FSWatcher[] = [];
   private pendingFiles = new Map<AgentAdapter, Set<string>>();
   private debounce?: NodeJS.Timeout;
+  /** 큰 파일의 마지막 파싱 시각. 큰 파일만 담으므로 크기가 제한된다 */
+  private parsedAt = new Map<string, number>();
+  private retry?: NodeJS.Timeout;
 
   constructor(
     dbFile: string,
@@ -84,6 +96,7 @@ export class SessionIndex {
       const removed = [...known.keys()].filter((f) => !seen.has(f));
       const del = this.db.prepare('DELETE FROM sessions WHERE file = ?');
       this.db.transaction(() => removed.forEach((f) => del.run(f)))();
+      removed.forEach((f) => this.parsedAt.delete(f));
 
       this.setProgress({ scanning: true, done: 0, total: todo.length });
       let changed = removed.length > 0;
@@ -113,6 +126,7 @@ export class SessionIndex {
     const upsert = this.db.prepare(`INSERT OR REPLACE INTO sessions
       (file, agent, status, id, start_cwd, norm_cwd, branch, title, first_prompt, model, turns, last_activity, mtime, size)
       VALUES (@file, @agent, @status, @id, @start_cwd, @norm_cwd, @branch, @title, @first_prompt, @model, @turns, @last_activity, @mtime, @size)`);
+    if (ref.size >= LARGE_FILE_BYTES) this.parsedAt.set(ref.file, Date.now());
     const base = { file: ref.file, agent: a.id, mtime: ref.mtimeMs, size: ref.size };
     const empty = { id: null, start_cwd: null, norm_cwd: null, branch: null, title: null, first_prompt: null, model: null, turns: 0, last_activity: ref.mtimeMs };
     try {
@@ -164,21 +178,36 @@ export class SessionIndex {
     this.pendingFiles = new Map();
     if ([...pending.values()].some((s) => s.has('*')) || this.scanning) return this.scan();
     let changed = false;
+    let retryMs = 0;
     for (const [a, files] of pending) {
       for (const file of files) {
         let st: fs.Stats;
         try {
           st = await fs.promises.stat(file);
         } catch {
+          this.parsedAt.delete(file);
           changed = this.db.prepare('DELETE FROM sessions WHERE file = ?').run(file).changes > 0 || changed;
           continue;
         }
         const row = this.db.prepare('SELECT mtime, size FROM sessions WHERE file = ?').get(file) as { mtime: number; size: number } | undefined;
         const ref = { file, mtimeMs: Math.floor(st.mtimeMs), size: st.size };
         if (row && row.mtime === ref.mtimeMs && row.size === ref.size) continue;
+        const wait = reparseWaitMs(ref.size, this.parsedAt.get(file), Date.now());
+        if (wait > 0) {
+          // 너무 자주 바뀌는 큰 파일: 간격이 지난 뒤 한 번만 다시 파싱한다
+          const set = this.pendingFiles.get(a) ?? new Set<string>();
+          this.pendingFiles.set(a, set);
+          set.add(file);
+          retryMs = retryMs ? Math.min(retryMs, wait) : wait;
+          continue;
+        }
         await this.parseOne(a, ref);
         changed = true;
       }
+    }
+    if (retryMs) {
+      clearTimeout(this.retry);
+      this.retry = setTimeout(() => void this.flushPending(), retryMs);
     }
     if (changed) {
       this.setProgress({});
@@ -228,6 +257,7 @@ export class SessionIndex {
   close(): void {
     this.watchers.forEach((w) => w.close());
     clearTimeout(this.debounce);
+    clearTimeout(this.retry);
     this.db.close();
   }
 
