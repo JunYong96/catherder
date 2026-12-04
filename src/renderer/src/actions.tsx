@@ -81,7 +81,27 @@ export function wireEvents(): void {
   window.catherder.onNotifyClicked((id) => {
     if (getState().tabs.some((x) => x.id === id)) selectTab(id);
   });
+  void loadUpdate();
 }
+
+// ---- 앱 업데이트 (planning/08-auto-update.md) ----
+
+async function loadUpdate(): Promise<void> {
+  window.catherder.update.onState((update) => {
+    const prev = getState().update;
+    setState({ update });
+    // 사용자가 누른 확인·다운로드가 실패했을 때만 알린다(자동 확인의 실패는 Main이 상태에 넣지 않는다)
+    if (update.phase === 'error' && update.problem && prev?.phase !== 'error') toast(t(`updateProb_${update.problem}` as TKey));
+  });
+  try {
+    setState({ update: await window.catherder.update.getState() });
+  } catch (err) {
+    fail(err);
+  }
+}
+
+export const checkUpdate = (): Promise<void> => window.catherder.update.check().catch(fail);
+export const downloadUpdate = (): Promise<void> => window.catherder.update.download().catch(fail);
 
 function scheduleRefresh(): void {
   clearTimeout(refreshTimer);
@@ -318,27 +338,41 @@ function setClosing(ids: number[]): void {
 
 let quitting = false;
 
-/** 앱 종료: 실행 중인 에이전트가 있으면 확인 → 승인 시 세션을 모두 정상 종료한 뒤 앱을 닫는다 (F1-5) */
-export async function requestQuit(): Promise<void> {
+/**
+ * 앱 종료: 실행 중인 에이전트가 있으면 확인 → 승인 시 세션을 모두 정상 종료한 뒤 앱을 닫는다 (F1-5)
+ * update=true: 받아 둔 업데이트를 설치하려고 재시작한다. 설치하는 동안 창이 사라지므로 에이전트가 없어도 안내를 위해 확인을 받는다.
+ * 세션을 모두 종료한 뒤에 Main이 설치를 시작한다.
+ */
+export async function requestQuit(opts: { update?: boolean } = {}): Promise<void> {
   if (quitting || getState().dialog) return;
+  const update = opts.update === true;
   const running = getState().tabs.filter((t) => t.agentRunning);
-  if (running.length) {
+  if (running.length || update) {
     const v = await dialog(
-      t('quitTitle'),
+      update ? t('updateRestartTitle') : t('quitTitle'),
       <>
-        <p>{t('quitBody', { n: running.length })}</p>
-        <ul className="m-list">{running.map((x) => <li key={x.id}>{x.title}</li>)}</ul>
-        <p className="m-desc">{t('quitDesc')}</p>
+        {update && <p>{t('updateRestartBody', { v: getState().update?.version ?? '' })}</p>}
+        {running.length > 0 && (
+          <>
+            <p>{t('quitBody', { n: running.length })}</p>
+            <ul className="m-list">{running.map((x) => <li key={x.id}>{x.title}</li>)}</ul>
+            <p className="m-desc">{t('quitDesc')}</p>
+          </>
+        )}
+        {update && <p className="m-desc">{t('updateRestartDesc')}</p>}
       </>,
-      [{ label: t('cancel'), value: 'cancel' }, { label: t('quitOk'), value: 'ok', kind: 'danger' }],
+      // 작업 중인 세션이 끊길 수 있을 때는 위험 표시, 아니면 일반 확인
+      [{ label: t('cancel'), value: 'cancel' }, { label: update ? t('updateRestartOk') : t('quitOk'), value: 'ok', kind: running.length ? 'danger' : 'accent' }],
     );
     if (v !== 'ok') return;
     quitting = true;
-    setClosing(running.map((t) => t.id));
-    await Promise.all(running.map((t) => core.request('terminal.close', { id: t.id, graceful: true }).catch(() => null)));
+    if (running.length) {
+      setClosing(running.map((t) => t.id));
+      await Promise.all(running.map((t) => core.request('terminal.close', { id: t.id, graceful: true }).catch(() => null)));
+    }
   }
   quitting = true;
-  window.catherder.confirmQuit();
+  window.catherder.confirmQuit(update);
 }
 
 // ---- 세션 재개 (F3) ----

@@ -1,5 +1,5 @@
 import { useSyncExternalStore, type ReactNode } from 'react';
-import type { AccountView, AgentInfo, AgentUsage, PackageInfo, ScanProgress, SessionListResult, Settings, ShellOption, StatsView, TerminalInfo, WorkspaceListResult } from '../../shared/protocol';
+import type { AccountView, AgentInfo, AgentUsage, PackageInfo, ScanProgress, SessionListResult, Settings, ShellOption, StatsView, TerminalInfo, UpdateState, WorkspaceListResult } from '../../shared/protocol';
 
 export interface DialogAction {
   label: string;
@@ -48,6 +48,8 @@ export interface State {
   /** 통계 및 사용량 (F5-5). 설정 화면을 열 때 받아 온다 */
   stats?: StatsView;
   accounts: AccountView[];
+  /** 앱 업데이트 상태(Main이 알려 준다). 아직 받기 전이면 없다 */
+  update?: UpdateState;
   /** 사용자가 닫은 '읽지 못한 파일' 알림의 건수. 건수가 바뀌면 다시 보인다 */
   noticeDismissed: number;
   dialog?: DialogState;

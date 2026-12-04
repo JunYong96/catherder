@@ -285,6 +285,8 @@ body.resizing { cursor: col-resize; user-select: none; }
 .statusbar { height: 28px; flex: none; display: flex; align-items: center; justify-content: space-between;
   padding: 0 var(--pad); border-top: 1px solid var(--border-hi); font-size: 12px; user-select: none; }
 .sb-wrap { position: relative; }
+/* 업데이트 버튼은 절전 방지 버튼 바로 왼쪽에 붙는다(자동 여백이 남는 공간을 모두 가져간다) */
+.sb-btn.update { color: var(--text); margin-left: auto; margin-right: 4px; }
 .sb-btn { display: flex; align-items: center; gap: 8px; padding: 3px 8px; border-radius: 6px; color: var(--muted); }
 .sb-btn:hover, .sb-btn.open { background: var(--panel2); color: var(--text); }
 .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }

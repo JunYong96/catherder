@@ -8,6 +8,9 @@ import react from '@vitejs/plugin-react';
 export default defineConfig({
   main: {
     plugins: [externalizeDepsPlugin()],
+    // 업데이트 확인을 시험하는 빌드 전용: CATHERDER_UPDATE_TEST_FEED를 주고 빌드하면 그 주소로 확인한다.
+    // 배포 빌드에서는 빈 문자열이다(scripts/check-update-key.mjs가 환경 변수가 설정된 채 배포 빌드를 하지 않도록 막는다)
+    define: { __UPDATE_TEST_FEED__: JSON.stringify(process.env.CATHERDER_UPDATE_TEST_FEED ?? '') },
     build: {
       rollupOptions: {
         input: {

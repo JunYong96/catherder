@@ -1,6 +1,7 @@
 /// <reference lib="dom" />
 // 렌더러에 노출하는 좁은 API. Core와의 통신은 Main이 넘겨 준 MessagePort로 직접 한다.
 import { contextBridge, ipcRenderer, webFrame } from 'electron';
+import type { UpdateState } from '../shared/protocol';
 
 ipcRenderer.on('core-port', (e) => window.postMessage({ type: 'catherder:core-port' }, '*', e.ports));
 
@@ -18,7 +19,14 @@ contextBridge.exposeInMainWorld('catherder', {
   isMaximized: () => ipcRenderer.invoke('win:is-maximized'),
   onMaximized: (cb: (v: boolean) => void) => on('win:maximized', (v) => cb(v as boolean)),
   onCloseRequested: (cb: () => void) => on('app:close-requested', cb),
-  confirmQuit: () => ipcRenderer.send('app:quit-confirmed'),
+  /** update=true면 세션 정리 뒤 앱을 닫는 대신 받아 둔 업데이트를 설치한다 */
+  confirmQuit: (update = false) => ipcRenderer.send('app:quit-confirmed', { update }),
+  update: {
+    getState: () => ipcRenderer.invoke('update:get-state'),
+    check: () => ipcRenderer.invoke('update:check'),
+    download: () => ipcRenderer.invoke('update:download'),
+    onState: (cb: (s: UpdateState) => void) => on('update:state', (s) => cb(s as UpdateState)),
+  },
   pickFolder: () => ipcRenderer.invoke('dialog:pick-folder'),
   pickFile: () => ipcRenderer.invoke('dialog:pick-file'),
   openSessionDir: (sessionId: string) => ipcRenderer.invoke('shell:open-session-dir', sessionId),

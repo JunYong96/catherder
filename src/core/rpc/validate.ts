@@ -47,6 +47,7 @@ const settingsPatch = obj(
     lastPickDir: str(1024),
     usage: obj({ serverQuery: bool }, true),
     tokenTracking: obj({ claude: bool, codex: bool, gemini: bool }, true),
+    update: obj({ check: bool }, true),
   },
   true,
 );

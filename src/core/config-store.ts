@@ -34,6 +34,7 @@ export const DEFAULT_SETTINGS: Settings = {
   usage: { serverQuery: true },
   // 토큰 추적은 사용자가 공급자 카드에서 켠다(F5-5)
   tokenTracking: { claude: false, codex: false, gemini: false },
+  update: { check: true },
 };
 
 /** 사람이 읽고 고칠 수 있는 작은 JSON에 패키지 목록과 설정을 둔다 (03-architecture 5장) */
@@ -191,5 +192,6 @@ function mergeSettings(base: Settings, patch: DeepPartial<Settings>): Settings {
       if (typeof patch.tokenTracking[k] === 'boolean') out.tokenTracking[k] = patch.tokenTracking[k]!;
     }
   }
+  if (typeof patch.update?.check === 'boolean') out.update.check = patch.update.check;
   return out;
 }

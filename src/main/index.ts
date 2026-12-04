@@ -3,6 +3,7 @@ import path from 'node:path';
 import { app, BrowserWindow, dialog, ipcMain, Menu, Notification, powerSaveBlocker, shell } from 'electron';
 import type { Language } from '../shared/protocol';
 import { CoreHost } from './core-host';
+import { UpdateService } from './updater';
 
 const isMac = process.platform === 'darwin';
 
@@ -104,6 +105,20 @@ async function main(): Promise<void> {
   const w = win;
   w.once('ready-to-show', () => w.show());
   w.webContents.on('did-finish-load', () => core.connectRenderer(w.webContents));
+
+  // 앱 업데이트 (planning/08-auto-update.md). 설치는 렌더러의 재시작 확인과 세션 정리가 끝난 뒤(app:quit-confirmed)에만 시작한다
+  const updater = new UpdateService({
+    log,
+    isAutoCheckOn: async () => (await core.request('settings.get', {})).update.check,
+    onState: (s) => {
+      if (!w.isDestroyed()) w.webContents.send('update:state', s);
+    },
+  });
+  ipcMain.handle('update:get-state', () => updater.getState());
+  ipcMain.handle('update:check', () => updater.check(true));
+  ipcMain.handle('update:download', () => updater.download());
+  updater.start();
+
   if (!app.isPackaged) {
     w.webContents.on('before-input-event', (_e, input) => {
       if (input.type === 'keyDown' && input.key === 'F12') w.webContents.toggleDevTools();
@@ -128,12 +143,18 @@ async function main(): Promise<void> {
   ipcMain.on('win:toggle-maximize', () => (w.isMaximized() ? w.unmaximize() : w.maximize()));
   ipcMain.on('win:close', () => w.close());
   ipcMain.handle('win:is-maximized', () => w.isMaximized());
-  ipcMain.on('app:quit-confirmed', async () => {
+  ipcMain.on('app:quit-confirmed', async (_e, opts: unknown) => {
     allowClose = true;
     try {
       await core.request('app.shutdown', {}, 3000);
     } catch (err) {
       log(`종료 중 오류: ${(err as Error).message}`);
+    }
+    // 업데이트 재시작: 설치 프로그램은 실행 즉시 설치 폴더의 프로세스를 정리하려 하므로 세션과 Core 종료가 끝난 뒤에 시작한다.
+    // 서명을 확인한 ready 상태가 아니면 설치하지 않고 평소처럼 닫는다
+    if ((opts as { update?: unknown } | undefined)?.update === true) {
+      if (updater.installNow()) return;
+      log('업데이트 설치를 시작하지 못해 앱만 닫음');
     }
     w.close();
   });
@@ -231,5 +252,8 @@ async function main(): Promise<void> {
   else await w.loadFile(path.join(__dirname, '../renderer/index.html'));
 
   app.on('window-all-closed', () => app.quit());
-  app.on('will-quit', () => core.stop());
+  app.on('will-quit', () => {
+    updater.stop();
+    core.stop();
+  });
 }

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AGENT_NAMES, type AgentUsage, type SleepMode } from '../../../shared/protocol';
-import { keepAwakeActive, openSettings, refreshUsage, updateSettings } from '../actions';
+import { downloadUpdate, keepAwakeActive, openSettings, refreshUsage, requestQuit, updateSettings } from '../actions';
 import { ago, fmtMoney, planLabel, until } from '../format';
 import { useT, type TKey } from '../i18n';
 import { AgentIcon, Icon } from '../icons';
@@ -166,7 +166,24 @@ function UsageArea() {
   );
 }
 
-/** 하단 상태바: 좌측 사용량(F6-1), 우측 절전 방지(F6-2) */
+/** 새 버전이 있거나 받는 중이거나 설치 준비가 끝났을 때만 보이는 버튼. 누르면 다음 단계로 간다 */
+function UpdateButton() {
+  const t = useT();
+  const u = useStore((s) => s.update);
+  if (!u?.enabled || !u.version) return null;
+  if (u.phase === 'available') {
+    return <button className="sb-btn update" data-update-btn="available" title={t('updateDownload')} onClick={() => void downloadUpdate()}><span className="dot on" /><span>{t('updateBarAvailable', { v: u.version })}</span></button>;
+  }
+  if (u.phase === 'downloading') {
+    return <span className="sb-btn update" data-update-btn="downloading"><span className="dot on" /><span>{t('updateBarDownloading', { p: u.percent ?? 0 })}</span></span>;
+  }
+  if (u.phase === 'ready') {
+    return <button className="sb-btn update" data-update-btn="ready" title={t('updateInstall')} onClick={() => void requestQuit({ update: true })}><span className="dot on" /><span>{t('updateInstall')}</span></button>;
+  }
+  return null;
+}
+
+/** 하단 상태바: 좌측 사용량(F6-1), 우측 업데이트 알림과 절전 방지(F6-2) */
 export function StatusBar() {
   const t = useT();
   const mode = useStore((s) => s.settings?.sleep ?? 'agent');
@@ -180,6 +197,7 @@ export function StatusBar() {
   return (
     <footer className="statusbar">
       <UsageArea />
+      <UpdateButton />
       <div className="sb-wrap" ref={wrap}>
         <button className={`sb-btn ${open ? 'open' : ''}`} title={t('sleepTitle')} aria-haspopup="menu" onClick={() => setOpen(!open)}>
           <Icon name="cup" />

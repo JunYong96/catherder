@@ -1,4 +1,6 @@
-# 설치 파일 설정 (미결 23). Windows: NSIS 사용자별 설치(관리자 권한 불필요), 코드 서명 없음, 자동 업데이트 없음.
+# 설치 파일 설정 (미결 23). Windows: NSIS 사용자별 설치(관리자 권한 불필요), 코드 서명 없음.
+# 자동 업데이트(planning/08-auto-update.md): 앱이 GitHub 릴리스에서 latest.yml과 설치 파일을 받는다.
+# 빌드는 설치 파일과 latest.yml을 만들기만 하고 올리지는 않는다(dist:win이 --publish never). 릴리스 절차는 release/README.md.
 appId: com.catherder.app
 productName: CatHerder
 copyright: Copyright © 2026 JunYong96
@@ -61,6 +63,13 @@ nsis:
   deleteAppDataOnUninstall: false
   artifactName: CatHerder-Setup-${version}.${ext}
   runAfterFinish: true
+
+# 업데이트를 받아 올 저장소. 앱 안의 주소(src/main/updater.ts의 REPO)와 같아야 한다.
+# 이 설정이 있어야 빌드가 latest.yml과 app-update.yml을 만든다
+publish:
+  provider: github
+  owner: JunYong96
+  repo: catherder
 
 # macOS (미검증, 추후 개발): 코드 서명·공증이 없으면 실행이 막히므로 배포 전에 반드시 설정해야 한다
 mac:

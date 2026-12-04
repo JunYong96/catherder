@@ -13,12 +13,14 @@
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "test": "vitest run",
     "check:boundary": "node scripts/check-boundary.mjs",
+    "check:update-key": "node scripts/check-update-key.mjs",
     "verify:parser": "vitest run -c vitest.verify.config.mts",
     "icon": "node scripts/make-icon.mjs",
-    "dist:win": "npm run check:boundary && npm run typecheck && npm test && electron-vite build && electron-builder --win --x64"
+    "dist:win": "npm run check:boundary && npm run check:update-key && npm run typecheck && npm test && electron-vite build && electron-builder --win --x64 --publish never"
   },
   "dependencies": {
     "better-sqlite3": "13.2.0",
+    "electron-updater": "6.8.11",
     "node-pty": "1.1.0"
   },
   "devDependencies": {

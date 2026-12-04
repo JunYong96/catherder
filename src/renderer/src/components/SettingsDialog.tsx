@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ZOOM_MAX, ZOOM_MIN, type AgentId, type Language, type ProviderTokens, type TokenTotals } from '../../../shared/protocol';
-import { closeSettings, loadStats, scanTokens, sendTestNotification, updateSettings } from '../actions';
+import { checkUpdate, closeSettings, downloadUpdate, loadStats, requestQuit, scanTokens, sendTestNotification, updateSettings } from '../actions';
 import { ago, fmtDate, fmtDuration, fmtTokens, planLabel, shortModel } from '../format';
 import { LANGUAGE_NAMES, useT, type TKey } from '../i18n';
 import { AgentIcon, Icon } from '../icons';
@@ -343,6 +343,46 @@ function DesignSection() {
   );
 }
 
+/** 앱 업데이트 (planning/08-auto-update.md). 업데이트 기능이 꺼진 빌드(개발 실행 등)에서는 자동 확인 스위치만 보인다 */
+function UpdateSection() {
+  const t = useT();
+  const check = useStore((s) => s.settings?.update.check ?? true);
+  const u = useStore((s) => s.update);
+  const ver = u?.version ?? '';
+  const status =
+    !u?.enabled ? ''
+    : u.phase === 'checking' ? t('updateChecking')
+    : u.phase === 'available' ? t('updateAvailable', { v: ver })
+    : u.phase === 'downloading' ? t('updateDownloading', { p: u.percent ?? 0 })
+    : u.phase === 'ready' ? t('updateReady', { v: ver })
+    : u.phase === 'error' && u.problem ? t(`updateProb_${u.problem}` as TKey)
+    : u.upToDate ? t('updateUpToDate')
+    : '';
+  return (
+    <>
+      <h3>{t('secUpdate')}</h3>
+      <p className="desc">{t('updateDesc')}</p>
+      <div className="row">
+        <div className="l"><div className="t">{t('updateAutoCheck')}</div><div className="s">{t('updateAutoCheckDesc')}</div></div>
+        <div className="r"><Switch checked={check} onChange={(v) => void updateSettings({ update: { check: v } })} /></div>
+      </div>
+      <div className="row">
+        <div className="l">
+          <div className="t">{t('updateCurrent')}: {__APP_VERSION__}</div>
+          <div className="s" data-update-status>{status}</div>
+        </div>
+        <div className="r">
+          {u?.enabled && u.phase === 'available' && <button className="btn accent" data-update-action="download" onClick={() => void downloadUpdate()}>{t('updateDownload')}</button>}
+          {u?.enabled && u.phase === 'ready' && <button className="btn accent" data-update-action="install" onClick={() => { closeSettings(); void requestQuit({ update: true }); }}>{t('updateInstall')}</button>}
+          {u?.enabled && u.phase !== 'available' && u.phase !== 'ready' && (
+            <button className="btn" data-update-action="check" disabled={u.phase === 'checking' || u.phase === 'downloading'} onClick={() => void checkUpdate()}>{t('updateCheckNow')}</button>
+          )}
+        </div>
+      </div>
+    </>
+  );
+}
+
 /** 설정 분류: 항목을 추가하려면 이 배열에 { id, label, render } 하나를 더한다 (F5) */
 const SECTIONS: { id: string; label: TKey; render: () => ReactNode }[] = [
   { id: 'agents', label: 'secAgents', render: () => <AgentsSection /> },
@@ -351,6 +391,7 @@ const SECTIONS: { id: string; label: TKey; render: () => ReactNode }[] = [
   { id: 'noti', label: 'secNoti', render: () => <NotificationSection /> },
   { id: 'stats', label: 'secStats', render: () => <StatsSection /> },
   { id: 'design', label: 'secDesign', render: () => <DesignSection /> },
+  { id: 'update', label: 'secUpdate', render: () => <UpdateSection /> },
 ];
 
 export function SettingsDialog() {

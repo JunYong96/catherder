@@ -123,6 +123,29 @@ export interface Settings {
   usage: { serverQuery: boolean };
   /** 토큰 추적(F5-5)을 켠 에이전트. 세션 노출(agentVisible)과 별개다 */
   tokenTracking: Record<AgentId, boolean>;
+  /** 앱 업데이트. check=새 버전을 자동으로 확인(시작 직후와 6시간마다). 끄면 '지금 확인'을 누를 때만 접속한다 */
+  update: { check: boolean };
+}
+
+// ---- 앱 업데이트 (planning/08-auto-update.md) ----
+
+/** idle=대기, checking=확인 중, available=새 버전 있음, downloading=받는 중, ready=설치 준비 끝, error=실패 */
+export type UpdatePhase = 'idle' | 'checking' | 'available' | 'downloading' | 'ready' | 'error';
+/** network=확인·다운로드 연결 실패, verify=서명 검증 실패, install=설치 시작 실패 */
+export type UpdateProblem = 'network' | 'verify' | 'install';
+export interface UpdateState {
+  /** 업데이트 기능을 쓸 수 있는 빌드인가(설치된 앱이고 서명 키가 들어 있을 때만 true). false면 화면에 아무것도 보이지 않는다 */
+  enabled: boolean;
+  phase: UpdatePhase;
+  /** available·downloading·ready 일 때 새 버전 */
+  version?: string;
+  /** downloading 일 때 진행률(0~100) */
+  percent?: number;
+  problem?: UpdateProblem;
+  /** 마지막으로 확인을 마친 시각 */
+  checkedAt?: number;
+  /** 가장 최근 확인에서 새 버전이 없었는가('지금 확인'을 눌렀을 때 안내용) */
+  upToDate?: boolean;
 }
 
 // ---- 3차: 사용량·통계·계정 ----

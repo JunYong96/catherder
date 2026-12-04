@@ -9,7 +9,13 @@ interface CatHerderBridge {
   isMaximized(): Promise<boolean>;
   onMaximized(cb: (v: boolean) => void): () => void;
   onCloseRequested(cb: () => void): () => void;
-  confirmQuit(): void;
+  confirmQuit(update?: boolean): void;
+  update: {
+    getState(): Promise<import('../../shared/protocol').UpdateState>;
+    check(): Promise<void>;
+    download(): Promise<void>;
+    onState(cb: (s: import('../../shared/protocol').UpdateState) => void): () => void;
+  };
   pickFolder(): Promise<string | null>;
   pickFile(): Promise<string | null>;
   openSessionDir(sessionId: string): Promise<boolean>;
