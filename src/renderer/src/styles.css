@@ -81,6 +81,13 @@ body.resizing { cursor: col-resize; user-select: none; }
 .primary { background: var(--accent); color: var(--on-accent); font-weight: 600; border-radius: 8px; padding: 4px 12px; }
 
 /* 좌측: 패키지/브랜치 */
+/* 좌측 상단: 사용 중인 세션. 5줄까지만 보이고 그보다 많으면 스크롤 (한 줄 = 30px) */
+.act-box { flex: none; border-bottom: 1px solid var(--border-hi); padding-bottom: 4px; }
+.act-title { display: flex; align-items: center; justify-content: space-between; padding: var(--gap) var(--pad) 4px; color: var(--muted); font-size: 12px; font-weight: 600; }
+.act-list { max-height: calc(30px * 5); overflow-y: auto; }
+.sess.act-row { height: 30px; padding-left: var(--pad); }
+.act-row .apkg { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 11px; }
+.act-empty { padding: 4px var(--pad) 6px; color: var(--muted); }
 .pkg + .pkg { margin-top: var(--gap); border-top: 1px solid var(--border); }
 .pkg-head { display: flex; align-items: center; gap: var(--gap); padding: var(--gap) var(--pad); font-weight: 600; }
 .pkg-head .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

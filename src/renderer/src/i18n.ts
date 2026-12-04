@@ -23,6 +23,8 @@ const ko = {
   pkgMissing: '경로를 찾을 수 없습니다: {path}',
   pkgRemove: '목록에서 제거 (실제 폴더와 세션 파일은 그대로)',
   noSessionsShort: '세션 없음',
+  activeSessions: '사용 중인 세션',
+  noActiveSessions: '사용 중인 세션이 없습니다',
   external: '외부',
   externalTip: '다른 터미널에서 실행 중',
 
@@ -311,6 +313,8 @@ const en: Dict = {
   pkgMissing: 'Path not found: {path}',
   pkgRemove: 'Remove from list (the folder and session files are kept)',
   noSessionsShort: 'No sessions',
+  activeSessions: 'Active sessions',
+  noActiveSessions: 'No active sessions',
   external: 'External',
   externalTip: 'Running in another terminal',
 

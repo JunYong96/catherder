@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SessionView } from '../src/shared/protocol';
-import { activeFoldKeys, branchKey, clearOverrides, isActiveSession, isOpen, packageKey } from '../src/renderer/src/fold';
+import { activeFoldKeys, activeSessions, branchKey, clearOverrides, isActiveSession, isOpen, packageKey } from '../src/renderer/src/fold';
 
 const sess = (p: Partial<SessionView>): SessionView => ({
   id: 'x', agent: 'claude', packageId: 'pk1', startCwd: '', title: '', firstPrompt: '', turnCount: 0,
@@ -50,5 +50,23 @@ describe('사용자 지정 해제', () => {
   it('지울 것이 없으면 같은 Map을 돌려준다', () => {
     const src = new Map([['a', false]]);
     expect(clearOverrides(src, ['z'])).toBe(src);
+  });
+});
+
+describe('사용 중인 세션 목록', () => {
+  it('활성 세션만 남기고, 작업 중을 먼저 놓고, 같은 부류끼리는 최근 활동순으로 정렬한다', () => {
+    const list = activeSessions([
+      sess({ id: 'old-idle', runtime: 'idle', lastActivityAt: 1 }),
+      sess({ id: 'stopped', runtime: 'stopped', lastActivityAt: 99 }),
+      sess({ id: 'new-idle', runtime: 'waiting', lastActivityAt: 5 }),
+      sess({ id: 'old-work', runtime: 'working', lastActivityAt: 2 }),
+      sess({ id: 'tab', runtime: 'unknown', terminalId: 7, lastActivityAt: 3 }),
+    ]);
+    expect(list.map((s) => s.id)).toEqual(['old-work', 'new-idle', 'tab', 'old-idle']);
+  });
+  it('원본 배열은 바꾸지 않는다', () => {
+    const src = [sess({ id: 'a', runtime: 'idle', lastActivityAt: 1 }), sess({ id: 'b', runtime: 'working', lastActivityAt: 0 })];
+    activeSessions(src);
+    expect(src.map((s) => s.id)).toEqual(['a', 'b']);
   });
 });

@@ -4,7 +4,13 @@ import type { SessionSummary } from '../../shared/protocol';
 export const isActiveSession = (s: Pick<SessionSummary, 'runtime' | 'terminalId'>): boolean =>
   s.runtime === 'working' || s.runtime === 'idle' || s.runtime === 'waiting' || s.terminalId !== undefined;
 
-export const packageKey = (packageId: string): string => `p:${packageId}`;
+/** 좌측 상단 "사용 중인 세션" 목록: 활성 세션만, 작업 중인 세션을 먼저, 같은 부류끼리는 최근 활동순 */
+export function activeSessions<T extends Pick<SessionSummary, 'runtime' | 'terminalId' | 'lastActivityAt'>>(sessions: readonly T[]): T[] {
+  const rank = (s: T) => (s.runtime === 'working' ? 0 : 1);
+  return sessions.filter(isActiveSession).sort((a, b) => rank(a) - rank(b) || b.lastActivityAt - a.lastActivityAt);
+}
+
+export const packageKey =(packageId: string): string => `p:${packageId}`;
 export const branchKey = (packageId: string, branch: string): string => `b:${packageId}|${branch}`;
 
 /** 활성 세션을 가진 패키지·브랜치의 접기 키. 브랜치 기록이 없는 세션은 패키지만 해당한다 */

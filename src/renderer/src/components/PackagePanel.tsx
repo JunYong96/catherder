@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, type KeyboardEvent } from 'react';
 import type { PackageInfo, SessionSummary } from '../../../shared/protocol';
 import { activateSession, addPackageFlow, removePackage, startSessionFlow } from '../actions';
-import { activeFoldKeys, branchKey, clearOverrides, isOpen, packageKey } from '../fold';
+import { activeFoldKeys, activeSessions, branchKey, clearOverrides, isOpen, packageKey } from '../fold';
 import { age, initials, shortModel } from '../format';
 import { useT } from '../i18n';
 import { AgentIcon, Chevron, Icon, Logo, StatusIcon } from '../icons';
@@ -32,6 +32,34 @@ function SessionRow({ s, indent }: { s: SessionSummary; indent: 1 | 2 }) {
       {s.external && <span className="tag ext" title={t('externalTip')}>{t('external')}</span>}
       <span className="model">{shortModel(s.model)}</span>
       <span className="time">{age(s.lastActivityAt)}</span>
+    </div>
+  );
+}
+
+/** 패키지 위의 "사용 중인 세션". 5줄까지만 보이고 그보다 많으면 목록 안에서 스크롤한다 */
+function ActiveSessions({ sessions, packages, loading }: { sessions: SessionSummary[]; packages: PackageInfo[]; loading: boolean }) {
+  const t = useT();
+  const names = useMemo(() => new Map(packages.map((p) => [p.id, p.displayName])), [packages]);
+  const list = useMemo(() => activeSessions(sessions).filter((s) => names.has(s.packageId)), [sessions, names]);
+  return (
+    <div className="act-box" data-active-sessions>
+      <div className="act-title"><span>{t('activeSessions')}</span>{!loading && <span className="badge">{list.length}</span>}</div>
+      <div className="act-list">
+        {loading ? <Skeleton rows={2} />
+          : list.length ? list.map((s) => {
+            const pkg = names.get(s.packageId) ?? '';
+            return (
+              <div key={s.id} className="sess act-row" role="button" tabIndex={0} title={s.branch ? `${pkg} · ${s.branch}` : pkg}
+                onClick={() => void activateSession(s.id)} onKeyDown={(e) => e.key === 'Enter' && void activateSession(s.id)}>
+                <StatusIcon runtime={s.runtime} />
+                <AgentIcon agent={s.agent} />
+                <span className="stitle">{s.title}</span>
+                <span className="apkg">{pkg}</span>
+              </div>
+            );
+          })
+          : <div className="act-empty">{t('noActiveSessions')}</div>}
+      </div>
     </div>
   );
 }
@@ -148,6 +176,7 @@ export function PackagePanel() {
 
   return (
     <aside className="panel left">
+      <ActiveSessions sessions={all.sessions} packages={packages} loading={!ready || (all.scanning && !all.sessions.length)} />
       <div className="head">
         <span>{t('packages')} <span className="sub">{packages.length || ''}</span></span>
         <button className="primary" onClick={() => void addPackageFlow()}><Icon name="plus" /> {t('add')}</button>
