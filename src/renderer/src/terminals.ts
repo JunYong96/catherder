@@ -90,6 +90,13 @@ function attachClipboard(term: Terminal, el: HTMLElement): void {
       return false;
     }
     if (e.code === 'KeyV' && mod) return false;
+    // xterm은 Shift+Enter도 Enter와 같은 \r로 보내 줄바꿈이 안 된다. Alt+Enter와 같은 ESC+CR로 바꿔 보낸다.
+    // preventDefault로 뒤따르는 keypress(\r 중복 전송)를 막는다
+    if (e.key === 'Enter' && e.shiftKey && !e.ctrlKey && !e.metaKey) {
+      e.preventDefault();
+      term.input('\x1b\r');
+      return false;
+    }
     // 앱 단축키는 셸로 보내지 않고 창에서 처리한다
     if (isAppShortcut(e)) return false;
     return true;
