@@ -5,7 +5,11 @@ import { UUID_RE } from '../../../shared/protocol';
 import type { Platform } from '../../platform';
 import type { AgentAdapter, LiveSession, LiveStatus, SessionFileRef } from '../types';
 import { defaultClaudeHome, type ClaudeHome } from './home';
-import { parseClaudeSessionFile } from './parser';
+import { perf } from '../../perf';
+import { parseClaudeSessionIncremental, type ClaudeParseState } from './parser';
+
+/** 이어서 파싱할 상태를 둘 최대 파일 수. 작업 중인 세션 몇 개면 충분하다 */
+const PARSE_STATE_MAX = 32;
 
 export function isPidAlive(pid: number): boolean {
   try {
@@ -34,6 +38,8 @@ export function createClaudeAdapter(platform: Platform, home = os.homedir(), ch:
   const root = ch.root;
   const projectsDir = path.join(root, 'projects');
   const sessionsDir = path.join(root, 'sessions');
+  /** 파일별 이어서 파싱할 상태. 최근에 파싱한 파일만 둔다(Map은 넣은 순서를 지키므로 가장 오래된 것부터 버린다) */
+  const parseStates = new Map<string, ClaudeParseState>();
 
   return {
     id: 'claude',
@@ -79,8 +85,15 @@ export function createClaudeAdapter(platform: Platform, home = os.homedir(), ch:
       return refs;
     },
 
-    parseSession(ref) {
-      return parseClaudeSessionFile(ref.file, path.basename(ref.file, '.jsonl'), ref.mtimeMs);
+    async parseSession(ref) {
+      // 읽다가 실패하면 상태가 반쯤 갱신될 수 있으므로 먼저 빼 두고, 성공했을 때만 다시 넣는다(최근 사용순)
+      const prev = parseStates.get(ref.file);
+      parseStates.delete(ref.file);
+      const r = await parseClaudeSessionIncremental(ref.file, path.basename(ref.file, '.jsonl'), ref.mtimeMs, prev);
+      perf.count('parse.bytes', r.bytesRead);
+      parseStates.set(ref.file, r.state);
+      if (parseStates.size > PARSE_STATE_MAX) parseStates.delete(parseStates.keys().next().value!);
+      return r.session;
     },
 
     watchRoots() {

@@ -1,5 +1,4 @@
 import fs from 'node:fs';
-import { StringDecoder } from 'node:string_decoder';
 import type { ParsedSession } from '../types';
 
 const TITLE_MAX = 80;
@@ -103,6 +102,13 @@ export class ClaudeSessionAccumulator {
     };
   }
 
+  /** 쓰는 중인 마지막 줄을 상태에 넣지 않고 결과에만 반영하려고 복제한다 */
+  clone(): ClaudeSessionAccumulator {
+    const c = Object.assign(new ClaudeSessionAccumulator(), this);
+    c.assistantIds = new Set(this.assistantIds);
+    return c;
+  }
+
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   private parse(line: string): any {
     try {
@@ -118,23 +124,76 @@ function truncate(s: string, max: number): string {
   return chars.length > max ? chars.slice(0, max).join('') + '…' : s;
 }
 
+/** 이어서 파싱할 때 확인하는 직전 바이트 수. 파일이 다시 쓰였는지 알아보는 용도 */
+const CHECK_BYTES = 64;
+
+/**
+ * 이어서 파싱하기 위한 상태. 세션 파일은 끝에 덧붙기만 하므로 마지막 줄바꿈까지 읽은 누적기를 남겨 두고
+ * 다음에는 그 뒤만 읽는다. 쓰는 중인 마지막 줄(줄바꿈 전)은 상태에 넣지 않는다
+ */
+export interface ClaudeParseState {
+  acc: ClaudeSessionAccumulator;
+  /** 마지막 줄바꿈 바로 뒤의 바이트 위치 */
+  offset: number;
+  /** offset 직전 바이트(최대 CHECK_BYTES). 이어 읽기 전에 그대로인지 확인한다 */
+  check: Buffer;
+}
+
 /** 파일을 통째로 메모리에 올리지 않고 스트림으로 읽는다 */
-export function parseClaudeSessionFile(file: string, id: string, lastActivityAt: number): Promise<ParsedSession | null> {
-  return new Promise((resolve, reject) => {
-    const acc = new ClaudeSessionAccumulator();
-    const decoder = new StringDecoder('utf8');
-    let rest = '';
-    const stream = fs.createReadStream(file, { highWaterMark: 256 * 1024 });
+export async function parseClaudeSessionFile(file: string, id: string, lastActivityAt: number): Promise<ParsedSession | null> {
+  return (await parseClaudeSessionIncremental(file, id, lastActivityAt)).session;
+}
+
+/**
+ * prev가 있고 파일이 그 뒤로 덧붙기만 했으면 늘어난 부분만 읽는다. 아니면 처음부터 읽는다.
+ * 돌려준 state를 다음 호출에 넘긴다
+ */
+export async function parseClaudeSessionIncremental(
+  file: string, id: string, lastActivityAt: number, prev?: ClaudeParseState,
+): Promise<{ session: ParsedSession | null; state: ClaudeParseState; bytesRead: number }> {
+  const base = prev && (await stillAppendOnly(file, prev)) ? prev : undefined;
+  const acc = base ? base.acc : new ClaudeSessionAccumulator();
+  let offset = base ? base.offset : 0;
+  let check = base ? base.check : Buffer.alloc(0);
+  let bytesRead = 0;
+  // 줄바꿈 경계에서만 문자열로 바꾸므로 여러 바이트 글자가 청크 경계에 걸려도 깨지지 않는다
+  let pending: Buffer = Buffer.alloc(0);
+  await new Promise<void>((resolve, reject) => {
+    const stream = fs.createReadStream(file, { start: offset, highWaterMark: 256 * 1024 });
     stream.on('data', (chunk) => {
-      const text = rest + decoder.write(chunk as Buffer);
-      const lines = text.split('\n');
-      rest = lines.pop() ?? '';
-      for (const l of lines) acc.push(l.endsWith('\r') ? l.slice(0, -1) : l);
+      const c = chunk as Buffer;
+      bytesRead += c.length;
+      const buf = pending.length ? Buffer.concat([pending, c]) : c;
+      const nl = buf.lastIndexOf(10);
+      if (nl < 0) {
+        pending = buf;
+        return;
+      }
+      for (const l of buf.toString('utf8', 0, nl).split('\n')) acc.push(l.endsWith('\r') ? l.slice(0, -1) : l);
+      offset += nl + 1;
+      check = Buffer.from(buf.subarray(Math.max(0, nl + 1 - CHECK_BYTES), nl + 1));
+      pending = buf.subarray(nl + 1);
     });
     stream.on('error', reject);
-    stream.on('end', () => {
-      acc.push(rest + decoder.end());
-      resolve(acc.result(id, lastActivityAt));
-    });
+    stream.on('end', () => resolve());
   });
+  const tail = pending.toString('utf8');
+  const tailAcc = tail ? acc.clone() : acc;
+  if (tail) tailAcc.push(tail.endsWith('\r') ? tail.slice(0, -1) : tail);
+  return { session: tailAcc.result(id, lastActivityAt), state: { acc, offset, check }, bytesRead };
+}
+
+/** 파일이 prev 이후 덧붙기만 했는지: 크기가 줄지 않았고 offset 직전 바이트가 그대로다 */
+async function stillAppendOnly(file: string, prev: ClaudeParseState): Promise<boolean> {
+  const fh = await fs.promises.open(file, 'r');
+  try {
+    if ((await fh.stat()).size < prev.offset) return false;
+    const n = prev.check.length;
+    if (!n) return prev.offset === 0;
+    const buf = Buffer.alloc(n);
+    const { bytesRead } = await fh.read(buf, 0, n, prev.offset - n);
+    return bytesRead === n && buf.equals(prev.check);
+  } finally {
+    await fh.close();
+  }
 }

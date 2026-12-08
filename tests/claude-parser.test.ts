@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ClaudeSessionAccumulator, parseClaudeSessionFile } from '../src/core/agents/claude/parser';
+import { ClaudeSessionAccumulator, parseClaudeSessionFile, parseClaudeSessionIncremental, type ClaudeParseState } from '../src/core/agents/claude/parser';
 
 // 실제 세션 파일 구조를 본뜬 비식별 샘플 (02-tech-verification의 검증 결과가 케이스 목록이다)
 const user = (text: unknown, extra: Record<string, unknown> = {}) =>
@@ -97,5 +97,48 @@ describe('parseClaudeSessionFile', () => {
     expect(r?.turnCount).toBe(2);
     expect(r?.lastActivityAt).toBe(5);
     fs.rmSync(dir, { recursive: true });
+  });
+});
+
+describe('parseClaudeSessionIncremental (이어서 파싱)', () => {
+  const tmpFile = () => path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ch-inc-')), 's.jsonl');
+
+  it('덧붙인 내용을 조각조각 이어 읽어도 매번 처음부터 읽은 결과와 같고, 늘어난 부분만 읽는다', async () => {
+    const file = tmpFile();
+    const custom = JSON.stringify({ type: 'custom-title', customTitle: '나중에 붙인 제목', sessionId: 'x' });
+    const all = [user('첫 질문'), assistant('m1'), assistant('m1'), toolResult(), assistant('m2', 'claude-sonnet-5-5', 'feature/y'), user('두 번째 한글 질문'), custom, assistant(null)]
+      .join('\n') + '\n';
+    const bytes = Buffer.from(all, 'utf8');
+    // 줄 중간, 한글 글자 중간(여러 바이트 글자의 일부)에서도 끊어 덧붙인다
+    const cuts = [0, 7, 120, bytes.indexOf(Buffer.from('한')) + 1, Math.floor(bytes.length / 2), bytes.length - 3, bytes.length].sort((a, b) => a - b);
+    fs.writeFileSync(file, '');
+    let state: ClaudeParseState | undefined;
+    for (let i = 1; i < cuts.length; i++) {
+      fs.appendFileSync(file, bytes.subarray(cuts[i - 1], cuts[i]));
+      const inc = await parseClaudeSessionIncremental(file, 'id', 1, state);
+      state = inc.state;
+      expect(inc.session).toEqual(await parseClaudeSessionFile(file, 'id', 1));
+      // 직전에 끝까지 읽은 줄바꿈 뒤부터만 읽는다(쓰는 중인 마지막 줄은 다시 읽는다)
+      expect(inc.bytesRead).toBeLessThanOrEqual(cuts[i] - cuts[i - 1] + 400);
+    }
+    expect(state!.offset).toBe(bytes.length);
+    expect((await parseClaudeSessionIncremental(file, 'id', 1, state)).bytesRead).toBe(0);
+    fs.rmSync(path.dirname(file), { recursive: true });
+  });
+
+  it('파일이 다시 쓰였거나 줄었으면 처음부터 읽는다', async () => {
+    const file = tmpFile();
+    fs.writeFileSync(file, [user('원래 질문'), assistant('m1')].join('\n') + '\n');
+    const first = await parseClaudeSessionIncremental(file, 'id', 1);
+    // 크기는 같거나 커졌지만 앞부분 내용이 바뀜
+    fs.writeFileSync(file, [user('바뀐 질문!!'), assistant('m9'), assistant('m10')].join('\n') + '\n');
+    const rewritten = await parseClaudeSessionIncremental(file, 'id', 1, first.state);
+    expect(rewritten.session).toEqual(await parseClaudeSessionFile(file, 'id', 1));
+    expect(rewritten.session?.title).toBe('바뀐 질문!!');
+    // 줄어듦
+    fs.writeFileSync(file, user('짧게') + '\n');
+    const shrunk = await parseClaudeSessionIncremental(file, 'id', 1, rewritten.state);
+    expect(shrunk.session).toEqual(await parseClaudeSessionFile(file, 'id', 1));
+    fs.rmSync(path.dirname(file), { recursive: true });
   });
 });
