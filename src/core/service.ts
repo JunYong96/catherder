@@ -13,6 +13,7 @@ import type { AgentAdapter, LiveSession } from './agents/types';
 import { isPidAlive } from './agents/claude/adapter';
 import { attentionKind } from './attention';
 import { ConfigStore } from './config-store';
+import { dirCache } from './dir-cache';
 import { perf } from './perf';
 import type { Platform } from './platform';
 import type { RpcHandler } from './rpc/server';
@@ -169,6 +170,7 @@ export class CoreService implements RpcHandler {
       case 'workspace.list':
         return perf.measure('workspace.list', () => this.listWorkspace((p as Methods['workspace.list']['params']).query));
       case 'sessions.refresh':
+        dirCache.clear();
         void this.index.scan();
         this.emitPackages();
         return null;
@@ -298,12 +300,12 @@ export class CoreService implements RpcHandler {
     for (const r of rows) {
       let g = groups.get(r.normCwd);
       if (!g) {
-        g = { path: r.startCwd, folder: path.relative(root, r.startCwd) || path.basename(root) || root, missing: !isDir(r.startCwd), sessions: [] };
+        g = { path: r.startCwd, folder: path.relative(root, r.startCwd) || path.basename(root) || root, missing: !dirCache.isDir(r.startCwd), sessions: [] };
         groups.set(r.normCwd, g);
       }
       g.sessions.push(this.toView(r, keys.get(r.normCwd) ?? ''));
     }
-    return { ...base, missing: !isDir(root), groups: [...groups.values()] };
+    return { ...base, missing: !dirCache.isDir(root), groups: [...groups.values()] };
   }
 
   private getSession(id: string): SessionView | null {

@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef, type KeyboardEvent } from 'react';
+import { memo, useEffect, useMemo, useRef, type KeyboardEvent } from 'react';
 import type { PackageInfo, SessionSummary } from '../../../shared/protocol';
 import { activateSession, addPackageFlow, removePackage, startSessionFlow } from '../actions';
 import { activeFoldKeys, activeSessions, branchKey, clearOverrides, isOpen, packageKey } from '../fold';
 import { age, initials, shortModel } from '../format';
 import { useT } from '../i18n';
 import { AgentIcon, Chevron, Icon, Logo, StatusIcon } from '../icons';
-import { setState, useStore } from '../store';
+import { sameFields, setState, useStore } from '../store';
 import { Skeleton } from './Skeleton';
 
 /** 접기 헤더: 클릭과 Enter/Space로 접고 편다 */
@@ -21,7 +21,13 @@ export const foldProps = (onToggle: () => void) => ({
   },
 });
 
-function SessionRow({ s, indent }: { s: SessionSummary; indent: 1 | 2 }) {
+/**
+ * 목록이 갱신돼도 내용이 같은 행은 다시 그리지 않는다. 경과 시간 표시가 바뀐 경우는 다시 그린다
+ * (부모가 다시 그려질 때 경과 시간이 갱신되던 기존 동작 유지)
+ */
+const SessionRow = memo(SessionRowView, (a, b) => a.indent === b.indent && sameFields(a.s, b.s) && age(a.s.lastActivityAt) === age(b.s.lastActivityAt));
+
+function SessionRowView({ s, indent }: { s: SessionSummary; indent: 1 | 2 }) {
   const t = useT();
   return (
     <div className={`sess ${indent === 1 ? 'nobranch' : ''}`} role="button" tabIndex={0} title={s.title}

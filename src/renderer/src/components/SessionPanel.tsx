@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import { AGENT_NAMES, type SessionView } from '../../../shared/protocol';
 import { activateSession, copyText, deleteSession, openSessionDir, openSettings, refreshSessions, setQuery } from '../actions';
 import { ago } from '../format';
 import { useT } from '../i18n';
 import { AgentIcon, Chevron, Icon } from '../icons';
-import { setState, toggleIn, useStore } from '../store';
+import { sameFields, setState, toggleIn, useStore } from '../store';
 import { foldProps } from './PackagePanel';
 import { Skeleton } from './Skeleton';
 
@@ -41,7 +41,12 @@ function SessionMenu({ s, onClose }: { s: SessionView; onClose: () => void }) {
   );
 }
 
-function SessionCard({ s, missing, menuOpen, setMenu }: { s: SessionView; missing: boolean; menuOpen: boolean; setMenu: (id: string | null) => void }) {
+/** 내용이 같은 카드는 다시 그리지 않는다. 경과 시간 표시가 바뀐 경우는 다시 그린다 */
+const SessionCard = memo(SessionCardView, (a, b) =>
+  a.missing === b.missing && a.menuOpen === b.menuOpen && a.setMenu === b.setMenu
+  && sameFields(a.s, b.s) && ago(a.s.lastActivityAt) === ago(b.s.lastActivityAt));
+
+function SessionCardView({ s, missing, menuOpen, setMenu }: { s: SessionView; missing: boolean; menuOpen: boolean; setMenu: (id: string | null) => void }) {
   const t = useT();
   return (
     <div className="card">

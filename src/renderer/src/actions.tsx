@@ -3,7 +3,7 @@ import { AGENT_NAMES, type AgentAttention, type AgentId, type AgentUsage, type D
 import { t, type TKey } from './i18n';
 import { AgentIcon } from './icons';
 import { core } from './rpc';
-import { getState, setState, type DialogAction } from './store';
+import { getState, setState, type DialogAction, type State } from './store';
 import { currentSize, disposeAllTerminals, disposeTerminal, focusTerminal, setTerminalTheme } from './terminals';
 
 // ---- 공통: 안내 창, 알림 ----
@@ -103,6 +103,8 @@ async function loadUpdate(): Promise<void> {
 export const checkUpdate = (): Promise<void> => window.catherder.update.check().catch(fail);
 export const downloadUpdate = (): Promise<void> => window.catherder.update.download().catch(fail);
 
+const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
 function scheduleRefresh(): void {
   clearTimeout(refreshTimer);
   refreshTimer = window.setTimeout(() => void refreshLists(), 120);
@@ -118,9 +120,13 @@ export async function refreshLists(): Promise<void> {
       wantWs ? core.request('workspace.list', { query: q }) : undefined,
     ]);
     // 렌더러가 연결되기 전에 끝난 스캔의 완료 이벤트는 받지 못하므로 목록 결과로 스캔 상태를 맞춘다
-    const scan = { ...getState().scan, scanning: all.scanning, failedCount: all.failedCount };
-    if (ws && getState().query === q) setState({ all, ws, scan });
-    else setState({ all, scan });
+    const s = getState();
+    const patch: Partial<State> = {};
+    // 내용이 같으면 상태를 바꾸지 않아 다시 그리지 않는다
+    if (!sameJson(all, s.all)) patch.all = all;
+    if (ws && s.query === q && !sameJson(ws, s.ws)) patch.ws = ws;
+    if (s.scan.scanning !== all.scanning || s.scan.failedCount !== all.failedCount) patch.scan = { ...s.scan, scanning: all.scanning, failedCount: all.failedCount };
+    if (Object.keys(patch).length) setState(patch);
   } catch (err) {
     fail(err);
   }

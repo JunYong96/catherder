@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { dirCache } from './dir-cache';
 import { PANEL_WIDTH_MAX, ZOOM_MAX, ZOOM_MIN, type AddPackageResult, type DeepPartial, type PackageInfo, type Settings } from '../shared/protocol';
 
 interface StoredPackage {
@@ -109,7 +110,7 @@ export class ConfigStore {
       path: p.path,
       displayName: names[i],
       addedAt: p.addedAt,
-      missing: !isDirectory(p.path),
+      missing: !dirCache.isDir(p.path),
     }));
   }
 
@@ -126,6 +127,7 @@ export class ConfigStore {
     }
     const stored: StoredPackage = { id: randomUUID(), path: abs, addedAt: Date.now() };
     this.data.packages.push(stored);
+    dirCache.clear(); // 방금 확인한 폴더가 예전 '없음' 값으로 보이지 않게 한다
     this.save();
     return { ok: true, pkg: this.listPackages().find((p) => p.id === stored.id)! };
   }

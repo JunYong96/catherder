@@ -100,6 +100,13 @@ export function useStore<T>(select: (s: State) => T): T {
   );
 }
 
+/** 두 객체의 1단계 필드가 모두 같은지(행 컴포넌트의 memo 비교용) */
+export function sameFields(a: object, b: object): boolean {
+  const ka = Object.keys(a);
+  if (ka.length !== Object.keys(b).length) return false;
+  return ka.every((k) => (a as Record<string, unknown>)[k] === (b as Record<string, unknown>)[k]);
+}
+
 export function toggleIn(set: ReadonlySet<string>, key: string): Set<string> {
   const next = new Set(set);
   if (next.has(key)) next.delete(key);
