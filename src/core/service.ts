@@ -13,6 +13,7 @@ import type { AgentAdapter, LiveSession } from './agents/types';
 import { isPidAlive } from './agents/claude/adapter';
 import { attentionKind } from './attention';
 import { ConfigStore } from './config-store';
+import { perf } from './perf';
 import type { Platform } from './platform';
 import type { RpcHandler } from './rpc/server';
 import { SessionIndex, type IndexedSession } from './session-index';
@@ -24,6 +25,8 @@ import { PtyManager, type PtyHandle } from './terminal/pty-manager';
 import { ClaudeUsageMonitor } from './usage/claude-usage';
 
 const STATUS_INTERVAL_MS = 2000;
+/** 상태 폴링이 이보다 오래 걸리면 측정 로그에 남긴다 */
+const SLOW_POLL_MS = 50;
 /** 부모 프로세스를 거슬러 올라가는 최대 단계 (claude.cmd → cmd → node 같은 래퍼를 고려) */
 const ANCESTRY_DEPTH = 10;
 
@@ -114,12 +117,17 @@ export class CoreService implements RpcHandler {
       o.log,
     );
     this.ptys = new PtyManager(
-      (id, data) => o.emit('terminal.data', { id, data }),
+      (id, data) => {
+        perf.count('terminal.data');
+        perf.count('terminal.chars', data.length);
+        o.emit('terminal.data', { id, data });
+      },
       (id, code) => this.onPtyExit(id, code),
     );
   }
 
   async start(): Promise<void> {
+    perf.start(this.o.log);
     this.env = sanitizeEnv(await this.platform.loginEnv());
     this.index.watch();
     void this.index.scan();
@@ -134,6 +142,7 @@ export class CoreService implements RpcHandler {
     this.stats.flush();
     this.ptys.killAll();
     this.index.close();
+    perf.stop();
   }
 
   // ---- RPC ----
@@ -156,9 +165,9 @@ export class CoreService implements RpcHandler {
         this.emitPackages();
         return null;
       case 'sessions.list':
-        return this.listSessions((p as Methods['sessions.list']['params']).query);
+        return perf.measure('sessions.list', () => this.listSessions((p as Methods['sessions.list']['params']).query));
       case 'workspace.list':
-        return this.listWorkspace((p as Methods['workspace.list']['params']).query);
+        return perf.measure('workspace.list', () => this.listWorkspace((p as Methods['workspace.list']['params']).query));
       case 'sessions.refresh':
         void this.index.scan();
         this.emitPackages();
@@ -223,6 +232,7 @@ export class CoreService implements RpcHandler {
       const { id, cols, rows } = params as Notifies['terminal.resize'];
       this.ptys.resize(id, cols, rows);
     } else if (method === 'terminal.ack') {
+      perf.count('terminal.ack');
       const { id, chars } = params as Notifies['terminal.ack'];
       this.ptys.ack(id, chars);
     }
@@ -345,7 +355,15 @@ export class CoreService implements RpcHandler {
 
   // ---- 상태 감지 (03-architecture 6.3) ----
 
+  /** 2초마다 돌기 때문에 느린 경우만 측정 로그에 남긴다(로그가 늘 남지 않도록) */
   private async pollStatus(): Promise<void> {
+    const t0 = performance.now();
+    await this.pollStatusOnce();
+    const ms = performance.now() - t0;
+    if (ms >= SLOW_POLL_MS) perf.span('pollStatus(느림)', ms);
+  }
+
+  private async pollStatusOnce(): Promise<void> {
     const results = await Promise.all(this.adapters.map(async (a) => [a, await a.liveStatus()] as const));
     this.live = [];
     for (const [a, st] of results) {

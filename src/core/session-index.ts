@@ -3,6 +3,7 @@ import path from 'node:path';
 import Database from 'better-sqlite3';
 import type { AgentId, ScanProgress } from '../shared/protocol';
 import type { AgentAdapter, ParsedSession, SessionFileRef } from './agents/types';
+import { perf } from './perf';
 
 /** 스키마가 바뀌면 올린다. 버전이 다르면 캐시를 지우고 다시 스캔한다(마이그레이션 없음) */
 const SCHEMA_VERSION = 1;
@@ -79,6 +80,7 @@ export class SessionIndex {
       return;
     }
     this.scanning = true;
+    const started = performance.now();
     try {
       const known = new Map<string, { mtime: number; size: number }>();
       for (const r of this.db.prepare('SELECT file, mtime, size FROM sessions').all() as { file: string; mtime: number; size: number }[]) {
@@ -111,6 +113,7 @@ export class SessionIndex {
         }
       };
       await Promise.all(Array.from({ length: PARSE_CONCURRENCY }, worker));
+      this.log(`전체 스캔 완료 (파일 ${seen.size}개 중 ${todo.length}개 파싱, ${Math.round(performance.now() - started)}ms)`);
       if (changed) this.onChange();
     } finally {
       this.scanning = false;
@@ -130,7 +133,7 @@ export class SessionIndex {
     const base = { file: ref.file, agent: a.id, mtime: ref.mtimeMs, size: ref.size };
     const empty = { id: null, start_cwd: null, norm_cwd: null, branch: null, title: null, first_prompt: null, model: null, turns: 0, last_activity: ref.mtimeMs };
     try {
-      const s = await a.parseSession(ref);
+      const s = await perf.measureAsync('parse', () => a.parseSession(ref));
       if (!s) {
         upsert.run({ ...base, ...empty, status: 'empty' }); // 세션으로 볼 수 없는 파일. 다시 파싱하지 않도록 기록만 한다
         return;

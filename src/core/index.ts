@@ -4,6 +4,7 @@ import type { EventName, Events, Message, Transport } from '../shared/protocol';
 import os from 'node:os';
 import { createClaudeAdapter } from './agents/claude/adapter';
 import { defaultClaudeHome } from './agents/claude/home';
+import { perf } from './perf';
 import { platform } from './platform';
 import { RpcConnection } from './rpc/server';
 import { CoreService } from './service';
@@ -37,7 +38,10 @@ if (!parentPort) {
 
 let service: CoreService | undefined;
 const uiConnections = new Set<RpcConnection>();
-const emit = <E extends EventName>(name: E, payload: Events[E]) => uiConnections.forEach((c) => c.emit(name, payload));
+const emit = <E extends EventName>(name: E, payload: Events[E]) => {
+  if (name === 'sessions.changed') perf.count('sessions.changed'); // 목록 갱신 빈도 측정
+  uiConnections.forEach((c) => c.emit(name, payload));
+};
 
 parentPort.on('message', (e) => {
   const msg = e.data as { t: string; userDataDir?: string };
