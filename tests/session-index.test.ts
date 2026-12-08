@@ -4,7 +4,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { AgentAdapter, ParsedSession, SessionFileRef } from '../src/core/agents/types';
 import { normalizeWinPath } from '../src/core/platform/win32';
-import { reparseWaitMs, SessionIndex } from '../src/core/session-index';
+import { SessionIndex } from '../src/core/session-index';
 
 /** 파일 목록과 파싱 결과를 직접 정하는 가짜 어댑터 */
 function fakeAdapter(files: Map<string, { ref: SessionFileRef; parsed: ParsedSession | null | Error }>) {
@@ -31,18 +31,32 @@ const session = (id: string, cwd: string, title: string, last: number, extra: Pa
   id, startCwd: cwd, title, firstPrompt: `${title} 프롬프트`, turnCount: 3, lastActivityAt: last, ...extra,
 });
 
-describe('큰 세션 파일의 재파싱 간격', () => {
-  const MB = 1024 * 1024;
-  it('작은 파일은 기다리지 않는다', () => {
-    expect(reparseWaitMs(MB - 1, 1000, 1001)).toBe(0);
-  });
-  it('큰 파일이라도 처음 파싱하는 것이면 기다리지 않는다', () => {
-    expect(reparseWaitMs(30 * MB, undefined, 1001)).toBe(0);
-  });
-  it('큰 파일은 직전 파싱 후 10초가 지날 때까지 남은 시간만큼 기다린다', () => {
-    expect(reparseWaitMs(MB, 1000, 4000)).toBe(7000);
-    expect(reparseWaitMs(MB, 1000, 11000)).toBe(0);
-    expect(reparseWaitMs(MB, 1000, 20000)).toBe(0);
+describe('파일 변경 감지 후 다시 파싱', () => {
+  it('큰 파일(1MB 이상)도 연달아 바뀌면 매번 바로 다시 파싱한다', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ch-idx-'));
+    const root = path.join(dir, 'projects');
+    const file = path.join(root, 'proj', 'big.jsonl');
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, 'x'.repeat(2 * 1024 * 1024));
+    const files = new Map<string, { ref: SessionFileRef; parsed: ParsedSession | null | Error }>();
+    files.set(file, { ref: { file, mtimeMs: 0, size: 0 }, parsed: session('big', 'C:\work\app', '큰 세션', 1) });
+    const { adapter, parses } = fakeAdapter(files);
+    const idx = new SessionIndex(path.join(dir, 'index.db'), [adapter], normalizeWinPath, () => {}, () => {});
+    // 감시자가 알린 것처럼 변경을 넣고, 1.5초 모으기를 기다리지 않고 바로 처리한다
+    const changed = async () => {
+      (idx as unknown as { onFsEvent: (a: AgentAdapter, r: string, n: string) => void }).onFsEvent(adapter, root, path.join('proj', 'big.jsonl'));
+      await (idx as unknown as { flushPending: () => Promise<void> }).flushPending();
+    };
+    await changed();
+    expect(parses()).toBe(1);
+    fs.appendFileSync(file, 'y');
+    await changed();
+    expect(parses()).toBe(2); // 직전 파싱 직후라도 미루지 않는다
+    fs.appendFileSync(file, 'z');
+    await changed();
+    expect(parses()).toBe(3);
+    idx.close();
+    fs.rmSync(dir, { recursive: true });
   });
 });
 
