@@ -40,6 +40,8 @@ export interface CoreOptions {
 interface Term {
   handle: PtyHandle;
   shellName: string;
+  /** 탭을 연 폴더. 터미널 안에서 cd 해도 바뀌지 않는다 */
+  cwd: string;
   title: string;
   /** 세션 재개로 연 탭이면 그 세션 */
   resumeSessionId?: string;
@@ -493,7 +495,7 @@ export class CoreService implements RpcHandler {
   private spawnTerm(cwd: string, cols: number, rows: number, extra: Partial<Term> = {}): Term {
     const shell = this.resolveShell();
     const handle = this.ptys.spawn({ shellPath: shell.path, args: this.platform.shellArgs(shell.path), cwd, cols, rows, env: this.env });
-    const t: Term = { handle, shellName: shell.name, title: shell.name, expectLive: false, seenLive: false, agentRunning: false, ...extra };
+    const t: Term = { handle, shellName: shell.name, cwd, title: shell.name, expectLive: false, seenLive: false, agentRunning: false, ...extra };
     this.terms.set(handle.id, t);
     return t;
   }
@@ -593,7 +595,7 @@ export class CoreService implements RpcHandler {
 
   private termInfo(id: number): TerminalInfo {
     const t = this.terms.get(id)!;
-    return { id, title: t.title, shellName: t.shellName, sessionId: t.resumeSessionId, agent: t.resumeAgent, agentRunning: t.agentRunning };
+    return { id, title: t.title, shellName: t.shellName, cwd: t.cwd, sessionId: t.resumeSessionId, agent: t.resumeAgent, agentRunning: t.agentRunning };
   }
 
   private listAgents(): AgentInfo[] {

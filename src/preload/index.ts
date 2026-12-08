@@ -30,6 +30,8 @@ contextBridge.exposeInMainWorld('catherder', {
   pickFolder: () => ipcRenderer.invoke('dialog:pick-folder'),
   pickFile: () => ipcRenderer.invoke('dialog:pick-file'),
   openSessionDir: (sessionId: string) => ipcRenderer.invoke('shell:open-session-dir', sessionId),
+  openUrl: (url: string) => ipcRenderer.invoke('shell:open-url', url),
+  openPath: (text: string, cwd: string) => ipcRenderer.invoke('shell:open-path', text, cwd),
   trashSession: (sessionId: string) => ipcRenderer.invoke('session:trash', sessionId),
   notify: (n: { title: string; body: string; silent: boolean; terminalId?: number }) => ipcRenderer.send('notify:show', n),
   notifySupported: () => ipcRenderer.invoke('notify:supported'),

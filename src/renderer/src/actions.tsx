@@ -478,6 +478,24 @@ export async function openSessionDir(sessionId: string): Promise<void> {
   if (!(await window.catherder.openSessionDir(sessionId))) toast(t('openDirFailed'));
 }
 
+/**
+ * 터미널 출력의 URL·경로를 연다. 열 수 있는지와 실행 확인은 Main이 판단하고, 여기서는 결과만 안내한다.
+ * 상대 경로는 탭을 연 폴더 기준이다(탭 안에서 cd 해도 바뀌지 않는다)
+ */
+export async function openTerminalLink(tabId: number, kind: 'url' | 'path', text: string): Promise<void> {
+  try {
+    if (kind === 'url') {
+      if (!(await window.catherder.openUrl(text))) toast(t('linkOpenFailed'));
+      return;
+    }
+    const r = await window.catherder.openPath(text, getState().tabs.find((tab) => tab.id === tabId)?.cwd ?? '');
+    if (r === 'notFound') toast(t('linkNotFound', { path: text }));
+    else if (r === 'failed') toast(t('linkOpenFailed'));
+  } catch (err) {
+    fail(err);
+  }
+}
+
 /** 세션 삭제 (F3-6, 미결 19 결정): 확인 후 세션 파일을 휴지통으로 옮긴다. 실행 중인 세션은 Core가 거부한다 */
 export async function deleteSession(sessionId: string, title: string): Promise<void> {
   const v = await dialog(

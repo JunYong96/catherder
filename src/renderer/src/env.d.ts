@@ -19,6 +19,8 @@ interface CatHerderBridge {
   pickFolder(): Promise<string | null>;
   pickFile(): Promise<string | null>;
   openSessionDir(sessionId: string): Promise<boolean>;
+  openUrl(url: string): Promise<boolean>;
+  openPath(text: string, cwd: string): Promise<import('../../shared/protocol').OpenPathResult>;
   trashSession(sessionId: string): Promise<{ ok: true } | { ok: false; reason: 'notFound' | 'running' | 'statusUnknown' | 'trashFailed' }>;
   notify(n: { title: string; body: string; silent: boolean; terminalId?: number }): void;
   notifySupported(): Promise<boolean>;

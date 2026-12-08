@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import { addPackageFlow, closeTab, newTerminal, selectTab } from '../actions';
+import { addPackageFlow, closeTab, newTerminal, openTerminalLink, selectTab } from '../actions';
 import { useT } from '../i18n';
 import { AgentIcon, Icon, Logo } from '../icons';
 import { useStore, type TabState } from '../store';
@@ -11,7 +11,7 @@ const MOD = window.catherder.platform === 'darwin' ? 'Cmd' : 'Ctrl';
 function TerminalPane({ tab, active }: { tab: TabState; active: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    const host = createTerminal(tab.id);
+    const host = createTerminal(tab.id, (kind, text) => void openTerminalLink(tab.id, kind, text));
     ref.current?.appendChild(host);
     openTerminal(tab.id);
   }, [tab.id]);

@@ -1,8 +1,10 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { app, BrowserWindow, dialog, ipcMain, Menu, Notification, powerSaveBlocker, shell } from 'electron';
-import type { Language } from '../shared/protocol';
+import type { Language, OpenPathResult } from '../shared/protocol';
 import { CoreHost } from './core-host';
+import { needsConfirm, parseHttpUrl, resolveTarget } from './open-target';
 import { UpdateService } from './updater';
 
 const isMac = process.platform === 'darwin';
@@ -24,12 +26,18 @@ const TEXT = {
     pickFolder: '패키지로 추가할 폴더 선택',
     pickFile: '터미널 프로그램 선택',
     exeFilter: '실행 파일',
+    cancel: '취소',
+    openRiskyMsg: '이 파일은 열면 프로그램이 실행될 수 있습니다. 출처를 알고 있는 파일만 실행하세요.',
+    openRiskyRun: '실행',
   },
   en: {
     coreDied: 'The internal process keeps exiting, so the app will close. Please check the log folder.',
     pickFolder: 'Select a folder to add as a package',
     pickFile: 'Select a terminal program',
     exeFilter: 'Programs',
+    cancel: 'Cancel',
+    openRiskyMsg: 'Opening this file may run a program. Only run files from a source you trust.',
+    openRiskyRun: 'Run',
   },
 } satisfies Record<Language, Record<string, string>>;
 
@@ -188,6 +196,51 @@ async function main(): Promise<void> {
     const s = await core.request('sessions.get', { id: sessionId }).catch(() => null);
     if (!s) return false;
     return (await shell.openPath(s.startCwd)) === '';
+  });
+
+  // 터미널 출력에서 Ctrl+클릭한 링크 열기. 렌더러가 보낸 값은 믿지 않고 여기서 다시 검증한다(open-target.ts).
+  // URL은 http(s)만 연다. 경로는 존재를 확인하고, 실행될 수 있는 파일은 Main이 직접 확인창을 띄워 승인을 받아야 연다
+  ipcMain.handle('shell:open-url', async (_e, url: unknown) => {
+    const href = typeof url === 'string' ? parseHttpUrl(url) : null;
+    if (!href) return false;
+    try {
+      await shell.openExternal(href);
+      return true;
+    } catch {
+      return false;
+    }
+  });
+
+  ipcMain.handle('shell:open-path', async (_e, raw: unknown, cwd: unknown): Promise<OpenPathResult> => {
+    if (typeof raw !== 'string') return 'notFound';
+    const home = os.homedir();
+    const target = resolveTarget(raw, typeof cwd === 'string' && path.isAbsolute(cwd) ? cwd : home, home);
+    if (!target) return 'notFound';
+    let real: string;
+    let stat: fs.Stats;
+    try {
+      real = fs.realpathSync(target);
+      stat = fs.statSync(real);
+    } catch {
+      return 'notFound';
+    }
+    // 바로가기·심볼릭 링크로 확장자를 가릴 수 있어 원래 이름과 실제 대상을 모두 본다. 실제로 여는 것도 확인한 대상이다
+    if (needsConfirm(target, stat, process.platform) || needsConfirm(real, stat, process.platform)) {
+      await refreshLang();
+      const r = await dialog.showMessageBox(w, {
+        type: 'warning',
+        title: 'CatHerder',
+        message: text().openRiskyMsg,
+        detail: real,
+        buttons: [text().cancel, text().openRiskyRun],
+        defaultId: 0,
+        cancelId: 0,
+        noLink: true,
+      });
+      if (r.response !== 1) return 'cancelled';
+      log(`실행될 수 있는 파일 열기 승인 (${path.extname(real) || '확장자 없음'})`);
+    }
+    return (await shell.openPath(real)) === '' ? 'opened' : 'failed';
   });
 
   // 세션 삭제 (F3-6, 미결 19 결정: 휴지통으로 이동). 렌더러는 세션 ID만 보내고, 지울 파일은 Core가 정한다

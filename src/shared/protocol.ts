@@ -83,6 +83,8 @@ export interface TerminalInfo {
   /** 탭 이름. 세션 탭은 '에이전트 · 세션 제목' */
   title: string;
   shellName: string;
+  /** 탭을 연 폴더. 터미널 출력의 상대 경로를 해석하는 기준이다(탭 안에서 cd 해도 바뀌지 않는다) */
+  cwd: string;
   sessionId?: string;
   agent?: AgentId;
   /** 이 탭에서 에이전트가 실행 중이면 true. 탭 닫기·앱 종료 확인에 쓴다 (F1-4) */
@@ -94,6 +96,9 @@ export interface ShellOption {
   name: string;
   path: string;
 }
+
+/** 터미널에서 클릭한 경로를 연 결과. cancelled는 실행 확인창에서 사용자가 취소한 경우 */
+export type OpenPathResult = 'opened' | 'notFound' | 'cancelled' | 'failed';
 
 export type Theme = 'dark' | 'light';
 export type Language = 'ko' | 'en';
