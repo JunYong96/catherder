@@ -2,7 +2,7 @@
 
 여러 폴더(패키지)에 흩어진 AI 코딩 에이전트 세션을 한곳에서 찾아 보고, 앱 안의 터미널에서 바로 이어 실행하는 데스크톱 앱이다.
 
-- 현재 버전: 1.4.0 (**Windows**, 에이전트는 **Claude Code**)
+- 현재 버전: 1.4.1 (**Windows**, 에이전트는 **Claude Code**)
 - 라이선스: MIT (`LICENSE`)
 - macOS, Codex, Gemini CLI는 이후 버전에서 지원한다.
 
