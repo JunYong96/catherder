@@ -166,19 +166,44 @@ function UsageArea() {
   );
 }
 
-/** 새 버전이 있거나 받는 중이거나 설치 준비가 끝났을 때만 보이는 버튼. 누르면 다음 단계로 간다 */
+/**
+ * 새 버전이 있거나 받는 중이거나 설치 준비가 끝났을 때만 보이는 버튼.
+ * 새 버전 표시를 누르면 바로 받지 않고, 위쪽에 다운로드 버튼이 든 팝업을 연다
+ */
 function UpdateButton() {
   const t = useT();
   const u = useStore((s) => s.update);
+  const [open, setOpen] = useState(false);
+  const wrap = useRef<HTMLDivElement>(null);
+  const close = useRef(() => setOpen(false)).current;
+  useDismiss(open, wrap, close);
   if (!u?.enabled || !u.version) return null;
+  const download = () => {
+    setOpen(false);
+    void downloadUpdate();
+  };
   if (u.phase === 'available') {
-    return <button className="sb-btn update" data-update-btn="available" title={t('updateDownload')} onClick={() => void downloadUpdate()}><span className="dot on" /><span>{t('updateBarAvailable', { v: u.version })}</span></button>;
+    return (
+      <div className="sb-wrap update-wrap" ref={wrap}>
+        <button className={`sb-btn update ${open ? 'open' : ''}`} data-update-btn="available" aria-haspopup="menu" onClick={() => setOpen(!open)}>
+          <span className="dot on" /><span>{t('updateBarAvailable', { v: u.version })}</span>
+        </button>
+        {open && (
+          <div className="popup right update" role="menu">
+            <div className="pop-head"><span>{t('updateAvailable', { v: u.version })}</span></div>
+            <div className="pop-act">
+              <button className="btn accent" data-update-action="download" onClick={download}>{t('updateDownload')}</button>
+            </div>
+          </div>
+        )}
+      </div>
+    );
   }
   if (u.phase === 'downloading') {
-    return <span className="sb-btn update" data-update-btn="downloading"><span className="dot on" /><span>{t('updateBarDownloading', { p: u.percent ?? 0 })}</span></span>;
+    return <div className="sb-wrap update-wrap"><span className="sb-btn update" data-update-btn="downloading"><span className="dot on" /><span>{t('updateBarDownloading', { p: u.percent ?? 0 })}</span></span></div>;
   }
   if (u.phase === 'ready') {
-    return <button className="sb-btn update" data-update-btn="ready" title={t('updateInstall')} onClick={() => void requestQuit({ update: true })}><span className="dot on" /><span>{t('updateInstall')}</span></button>;
+    return <div className="sb-wrap update-wrap"><button className="sb-btn update" data-update-btn="ready" title={t('updateInstall')} onClick={() => void requestQuit({ update: true })}><span className="dot on" /><span>{t('updateInstall')}</span></button></div>;
   }
   return null;
 }
