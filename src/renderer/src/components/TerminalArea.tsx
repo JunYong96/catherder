@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
-import { addPackageFlow, closeTab, moveTab, newTerminal, openTerminalLink, selectTab, splitTab, unsplitTabs, updateSettings } from '../actions';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent } from 'react';
+import { addPackageFlow, closeTab, dropSplit, dropTab, moveTab, newTerminal, openTerminalLink, selectTab, splitTab, unsplitTabs, updateSettings } from '../actions';
 import { useT } from '../i18n';
 import { AgentIcon, Icon, Logo } from '../icons';
 import type { Pane, SplitDir } from '../panes';
@@ -81,13 +81,59 @@ function TabMenu({ at, split, onClose }: { at: MenuAt; split?: SplitDir; onClose
   );
 }
 
-function TabBar({ pane, shown, focused, onMenu }: { pane: Pane; shown?: number; focused: boolean; onMenu: (at: MenuAt) => void }) {
+/** 탭 끌기 전용 형식. 글자나 파일 끌기는 받지 않는다 */
+const TAB_DRAG = 'application/x-catherder-tab';
+const isTabDrag = (e: DragEvent) => e.dataTransfer.types.includes(TAB_DRAG);
+
+interface TabBarProps {
+  pane: Pane;
+  shown?: number;
+  focused: boolean;
+  onMenu: (at: MenuAt) => void;
+  dragging?: number;
+  onDrag: (id: number | undefined) => void;
+}
+
+function TabBar({ pane, shown, focused, onMenu, dragging, onDrag }: TabBarProps) {
   const t = useT();
   const tabs = useStore((s) => s.tabs);
+  const list = tabs.filter((tab) => tab.pane === pane);
+  /** 놓일 자리: 그 탭의 앞. 'end'는 맨 뒤 */
+  const [over, setOver] = useState<number | 'end'>();
+  useEffect(() => setOver(undefined), [dragging]);
+  const spot = (e: DragEvent<HTMLDivElement>): number | 'end' => {
+    const els = [...e.currentTarget.querySelectorAll('.tab')];
+    const i = els.findIndex((el) => {
+      const r = el.getBoundingClientRect();
+      return e.clientX < r.left + r.width / 2;
+    });
+    return list[i]?.id ?? 'end';
+  };
   return (
-    <div className={`tabs ${focused ? 'focused' : ''}`} role="tablist" style={{ gridArea: `bar${pane}` }}>
-      {tabs.filter((tab) => tab.pane === pane).map((tab) => (
-        <div key={tab.id} role="tab" aria-selected={tab.id === shown} className={`tab ${tab.id === shown ? 'active' : ''} ${tab.closing ? 'closing' : ''}`}
+    <div className={`tabs ${focused ? 'focused' : ''}`} role="tablist" style={{ gridArea: `bar${pane}` }}
+      onDragOver={(e) => {
+        if (dragging === undefined || !isTabDrag(e)) return;
+        e.preventDefault();
+        setOver(spot(e));
+      }}
+      onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setOver(undefined)}
+      onDrop={(e) => {
+        if (dragging === undefined || !isTabDrag(e)) return;
+        e.preventDefault();
+        const at = spot(e);
+        onDrag(undefined);
+        dropTab(dragging, pane, at === 'end' ? undefined : at);
+      }}>
+      {list.map((tab) => (
+        <div key={tab.id} role="tab" aria-selected={tab.id === shown} className={`tab ${tab.id === shown ? 'active' : ''} ${tab.closing ? 'closing' : ''} ${over === tab.id ? 'drop-before' : ''}`}
+          draggable
+          onDragStart={(e) => {
+            e.dataTransfer.setData(TAB_DRAG, String(tab.id));
+            e.dataTransfer.effectAllowed = 'move';
+            // 끌기를 시작하는 순간 DOM을 바꾸면 Chromium이 끌기를 취소할 수 있어 다음 틱에 알린다
+            setTimeout(() => onDrag(tab.id));
+          }}
+          onDragEnd={() => onDrag(undefined)}
           title={tab.title} onMouseDown={(e) => e.button === 1 && (e.preventDefault(), void closeTab(tab.id))} onClick={() => selectTab(tab.id)}
           onContextMenu={(e) => { e.preventDefault(); onMenu({ id: tab.id, x: e.clientX, y: e.clientY }); }}>
           {tab.agent && <AgentIcon agent={tab.agent} />}
@@ -95,7 +141,46 @@ function TabBar({ pane, shown, focused, onMenu }: { pane: Pane; shown?: number; 
           <button className="x" title={t('closeTab', { key: `${MOD}+Shift+W` })} onClick={(e) => { e.stopPropagation(); void closeTab(tab.id); }}><Icon name="x" /></button>
         </div>
       ))}
-      <button className="addtab" title={t('newTab', { key: `${MOD}+Shift+T` })} onClick={() => void newTerminal(pane)}><Icon name="plus" /></button>
+      <button className={`addtab ${over === 'end' ? 'drop-before' : ''}`} title={t('newTab', { key: `${MOD}+Shift+T` })} onClick={() => void newTerminal(pane)}><Icon name="plus" /></button>
+    </div>
+  );
+}
+
+type Edge = 'left' | 'right' | 'top' | 'bottom';
+
+/**
+ * 탭을 끄는 동안 터미널 위를 덮는 놓기 영역.
+ * 나누기 전에는 가장자리(30%)에 놓으면 그쪽으로 나누고, 나눈 뒤에는 다른 영역에 놓으면 옮긴다.
+ */
+function DropZone({ pane, split, dragging, onDrag }: { pane: Pane; split?: SplitDir; dragging: number; onDrag: (id: undefined) => void }) {
+  const [hint, setHint] = useState<Edge | 'all'>();
+  const spot = (e: DragEvent): Edge | 'all' | undefined => {
+    if (split) return 'all';
+    const r = e.currentTarget.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width;
+    const y = (e.clientY - r.top) / r.height;
+    const distance: [Edge, number][] = [['left', x], ['right', 1 - x], ['top', y], ['bottom', 1 - y]];
+    const [edge, d] = distance.sort((a, b) => a[1] - b[1])[0];
+    return d < 0.3 ? edge : undefined;
+  };
+  return (
+    <div className="drop-zone" style={{ gridArea: `body${pane}` }}
+      onDragOver={(e) => {
+        if (!isTabDrag(e)) return;
+        const at = spot(e);
+        setHint(at);
+        if (at) e.preventDefault();
+      }}
+      onDragLeave={() => setHint(undefined)}
+      onDrop={(e) => {
+        const at = spot(e);
+        if (!at || !isTabDrag(e)) return;
+        e.preventDefault();
+        onDrag(undefined);
+        if (at === 'all') dropTab(dragging, pane);
+        else dropSplit(dragging, at === 'left' || at === 'right' ? 'row' : 'column', at === 'left' || at === 'top' ? 0 : 1);
+      }}>
+      {hint && <div className={`drop-hint ${hint}`} />}
     </div>
   );
 }
@@ -192,8 +277,15 @@ export function TerminalArea() {
   const [drag, setDrag] = useState<number>();
   const [menu, setMenu] = useState<MenuAt>();
   const closeMenu = useCallback(() => setMenu(undefined), []);
+  const [dragId, setDragId] = useState<number>();
+  // 끄는 중에 셸이 끝나 탭이 사라지면 dragend가 오지 않으므로 목록으로 확인한다
+  const dragged = tabs.find((tab) => tab.id === dragId);
+  // 나눈 상태에서는 반대편 영역만, 나누기 전에는 탭이 둘 이상일 때만 놓을 수 있다
+  const zones: Pane[] = !dragged ? [] : split ? [dragged.pane === 0 ? 1 : 0] : tabs.length > 1 ? [0] : [];
   const focused: Pane = tabs.find((tab) => tab.id === activeTab)?.pane ?? 0;
-  const bar = (pane: Pane) => <TabBar pane={pane} shown={pane === focused ? activeTab : otherTab} focused={pane === focused} onMenu={setMenu} />;
+  const bar = (pane: Pane) => (
+    <TabBar pane={pane} shown={pane === focused ? activeTab : otherTab} focused={pane === focused} onMenu={setMenu} dragging={dragged?.id} onDrag={setDragId} />
+  );
 
   return (
     <main className="center">
@@ -206,6 +298,7 @@ export function TerminalArea() {
           <TerminalPane key={tab.id} tab={tab} visible={tab.id === activeTab || tab.id === otherTab}
             focused={tab.id === activeTab} area={`body${tab.pane}`} split={split} />
         ))}
+        {zones.map((pane) => <DropZone key={pane} pane={pane} split={split} dragging={dragged!.id} onDrag={setDragId} />)}
         {!tabs.length && <StartView />}
       </div>
       {menu && <TabMenu at={menu} split={split} onClose={closeMenu} />}

@@ -334,6 +334,18 @@ export function moveTab(id: number): void {
   setState((s) => panes.move(s, id));
 }
 
+/** 끌던 탭을 탭 줄이나 다른 영역에 놓았다. 탭을 누르며 터미널에서 떠난 포커스를 되돌린다 */
+export function dropTab(id: number, pane: panes.Pane, before?: number): void {
+  setState((s) => panes.place(s, id, pane, before));
+  requestAnimationFrame(() => focusTerminal(id));
+}
+
+/** 끌던 탭을 터미널 가장자리에 놓아 나눈다 */
+export function dropSplit(id: number, dir: panes.SplitDir, side: panes.Pane): void {
+  setState((s) => panes.split(s, id, dir, side));
+  requestAnimationFrame(() => focusTerminal(id));
+}
+
 export function unsplitTabs(): void {
   setState((s) => panes.unsplit(s));
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { add, cycle, move, remove, select, shownTab, split, unsplit, type Layout } from '../src/renderer/src/panes';
+import { add, cycle, move, place, remove, select, shownTab, split, unsplit, type Layout } from '../src/renderer/src/panes';
 import type { TabState } from '../src/renderer/src/store';
 
 const tab = (id: number): TabState => ({ id, title: `t${id}`, cwd: '', agentRunning: false, shellName: 'pwsh', pane: 0 });
@@ -19,6 +19,29 @@ describe('분할', () => {
   it('이미 나뉘어 있으면 방향만 바꾼다', () => {
     const l = split(layout(1, 2), 2, 'row');
     expect(split(l, 1, 'column')).toEqual({ ...l, split: 'column' });
+  });
+});
+
+describe('끌어다 놓기', () => {
+  // 영역 0: 1, 2 (1이 보임) / 영역 1: 3 (포커스)
+  const base = split(layout(1, 2, 3), 3, 'row');
+
+  it('같은 영역 안에서 순서를 바꾼다', () => {
+    const l = place(base, 2, 0, 1);
+    expect(panes(l)).toEqual([[2, 1], [3]]);
+    expect(l).toMatchObject({ activeTab: 2, otherTab: 3 });
+  });
+  it('before가 없으면 맨 뒤에 놓는다', () => expect(panes(place(layout(1, 2, 3), 1, 0))).toEqual([[2, 3, 1], []]));
+  it('다른 영역의 지정한 자리에 놓는다', () => {
+    const l = place(base, 2, 1, 3);
+    expect(panes(l)).toEqual([[1], [2, 3]]);
+    expect(l).toMatchObject({ activeTab: 2, otherTab: 1 });
+  });
+  it('제자리에 놓으면 순서가 그대로다', () => expect(panes(place(base, 2, 0, 2))).toEqual([[1, 2], [3]]));
+  it('왼쪽·위에 놓아 나누면 끌어온 탭이 첫 영역에 간다', () => {
+    const l = split(layout(1, 2, 3), 2, 'row', 0);
+    expect(panes(l)).toEqual([[2], [1, 3]]);
+    expect(l).toMatchObject({ activeTab: 2, otherTab: 1 });
   });
 });
 

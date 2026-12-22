@@ -148,6 +148,15 @@ body.resizing-row { cursor: row-resize; user-select: none; }
 .divider:hover, .divider.drag { background-color: var(--accent); }
 .panes:is(.split-row, .split-column) .tabs.focused .tab.active { box-shadow: inset 0 -2px 0 var(--accent); }
 .menu.tab-menu { position: fixed; right: auto; top: auto; }
+/* 탭 끌기: 놓일 자리 표시. 놓기 영역은 xterm의 레이어보다 위에 둔다 */
+.tab, .addtab { position: relative; }
+.drop-before::before { content: ""; position: absolute; left: -3px; top: 4px; bottom: 4px; width: 2px; border-radius: 1px; background: var(--accent); }
+.drop-zone { position: relative; z-index: 20; min-width: 0; min-height: 0; }
+.drop-hint { position: absolute; inset: 0; pointer-events: none; background: color-mix(in srgb, var(--accent) 18%, transparent); border: 2px solid var(--accent); }
+.drop-hint.left { right: 50%; }
+.drop-hint.right { left: 50%; }
+.drop-hint.top { bottom: 50%; }
+.drop-hint.bottom { top: 50%; }
 .xterm-host { width: 100%; height: 100%; }
 .xterm .xterm-viewport { background-color: transparent !important; }
 .term { grid-area: body0; min-height: 0; overflow: auto; padding: var(--pad); }
