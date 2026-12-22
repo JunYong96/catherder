@@ -111,11 +111,11 @@ function attachClipboard(term: Terminal, el: HTMLElement): void {
   });
 }
 
-/** 앱 단축키 (미결 22): 새 탭, 탭 닫기, 탭 전환, 설정 */
+/** 앱 단축키 (미결 22): 새 탭, 탭 닫기, 탭 전환, 좌우·상하 분할, 설정 */
 export function isAppShortcut(e: KeyboardEvent): boolean {
   const mod = isMac ? e.metaKey : e.ctrlKey;
   if (!mod || e.altKey) return false;
-  if (e.shiftKey && (e.code === 'KeyT' || e.code === 'KeyW')) return true;
+  if (e.shiftKey && ['KeyT', 'KeyW', 'KeyE', 'KeyO'].includes(e.code)) return true;
   if (e.code === 'Tab' || e.code === 'Comma') return true;
   return false;
 }
@@ -177,7 +177,7 @@ export function fitTerminal(id: number): void {
 
 /**
  * 보이는 탭에만 WebGL 렌더러를 붙인다. WebGL은 블록·선 문자를 폰트 없이 칸에 맞춰 직접 그린다(customGlyphs).
- * 숨긴 탭은 해제해 WebGL 컨텍스트를 하나만 쓴다(Chromium은 페이지당 컨텍스트 수가 제한돼 넘으면 오래된 것이 끊긴다).
+ * 숨긴 탭은 해제해 WebGL 컨텍스트를 보이는 수(최대 2개)만 쓴다(Chromium은 페이지당 컨텍스트 수가 제한돼 넘으면 오래된 것이 끊긴다).
  * 만들지 못하거나 컨텍스트가 끊기면 DOM 렌더러로 돌아간다. 터미널 내용은 유지된다.
  */
 export function attachWebgl(id: number): void {
@@ -219,9 +219,10 @@ export function disposeAllTerminals(): void {
   [...entries.keys()].forEach(disposeTerminal);
 }
 
-/** 새 탭을 만들 때 Core에 알려 줄 초기 크기(현재 열린 터미널 기준) */
-export function currentSize(): { cols: number; rows: number } {
-  for (const e of entries.values()) if (e.el.offsetParent) return { cols: e.term.cols, rows: e.term.rows };
+/** 새 탭을 만들 때 Core에 알려 줄 초기 크기(preferred 터미널 우선, 없으면 보이는 아무 터미널) */
+export function currentSize(preferred?: number): { cols: number; rows: number } {
+  const first = preferred === undefined ? undefined : entries.get(preferred);
+  for (const e of first ? [first, ...entries.values()] : entries.values()) if (e.el.offsetParent) return { cols: e.term.cols, rows: e.term.rows };
   return { cols: 100, rows: 30 };
 }
 

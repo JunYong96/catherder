@@ -44,7 +44,7 @@ describe('2차 설정 저장', () => {
       sleep: 'agent',
       zoom: 100,
       notifications: { enabled: true, done: true, input: true, sound: 'system' },
-      layout: { leftWidth: 0, rightWidth: 0, leftHidden: false, rightHidden: false },
+      layout: { leftWidth: 0, rightWidth: 0, leftHidden: false, rightHidden: false, splitRatio: 0 },
     });
   });
 
@@ -64,7 +64,7 @@ describe('2차 설정 저장', () => {
     const again = new ConfigStore(dir, normalizeWinPath).settings;
     expect(again).toMatchObject({
       notifications: { enabled: true, done: false, input: true, sound: 'mute' },
-      layout: { leftWidth: 320, rightWidth: 0, leftHidden: false, rightHidden: true },
+      layout: { leftWidth: 320, rightWidth: 0, leftHidden: false, rightHidden: true, splitRatio: 0 },
       sleep: 'off',
       language: 'en',
     });

@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { closeDialog, closeSettings, closeTab, cycleTab, newTerminal, openSettings, requestQuit } from './actions';
+import { closeDialog, closeSettings, closeTab, cycleTab, newTerminal, openSettings, requestQuit, splitTab } from './actions';
 import { DialogHost, Toast } from './components/Overlays';
 import { PackagePanel } from './components/PackagePanel';
 import { SessionPanel } from './components/SessionPanel';
@@ -32,7 +32,9 @@ function onKeyDown(e: KeyboardEvent): void {
   else if (e.code === 'KeyW') {
     const id = getState().activeTab;
     if (id !== undefined) void closeTab(id);
-  } else if (e.code === 'Tab') cycleTab(e.shiftKey ? -1 : 1);
+  } else if (e.code === 'KeyE') void splitTab('row');
+  else if (e.code === 'KeyO') void splitTab('column');
+  else if (e.code === 'Tab') cycleTab(e.shiftKey ? -1 : 1);
   else if (e.code === 'Comma') openSettings();
 }
 

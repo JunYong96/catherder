@@ -1,5 +1,6 @@
 import { useSyncExternalStore, type ReactNode } from 'react';
 import type { AccountView, AgentInfo, AgentUsage, PackageInfo, ScanProgress, SessionListResult, Settings, ShellOption, StatsView, TerminalInfo, UpdateState, WorkspaceListResult } from '../../shared/protocol';
+import type { Pane, SplitDir } from './panes';
 
 export interface DialogAction {
   label: string;
@@ -17,6 +18,8 @@ export interface DialogState {
 export interface TabState extends TerminalInfo {
   /** 정상 종료를 기다리는 중 */
   closing?: boolean;
+  /** 분할했을 때 속한 영역. 분할하지 않으면 0 */
+  pane: Pane;
 }
 
 export interface State {
@@ -29,7 +32,12 @@ export interface State {
   query: string;
   scan: ScanProgress;
   tabs: TabState[];
+  /** 포커스 영역에서 선택한 탭 */
   activeTab?: number;
+  /** 분할했을 때 다른 영역에 보이는 탭 */
+  otherTab?: number;
+  /** 터미널 영역 분할 방향. 없으면 분할하지 않음 */
+  split?: SplitDir;
   settings?: Settings;
   agents: AgentInfo[];
   shells: ShellOption[];

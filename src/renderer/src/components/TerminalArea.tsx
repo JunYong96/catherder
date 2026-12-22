@@ -1,30 +1,169 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
-import { addPackageFlow, closeTab, newTerminal, openTerminalLink, selectTab } from '../actions';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { addPackageFlow, closeTab, moveTab, newTerminal, openTerminalLink, selectTab, splitTab, unsplitTabs, updateSettings } from '../actions';
 import { useT } from '../i18n';
 import { AgentIcon, Icon, Logo } from '../icons';
+import type { Pane, SplitDir } from '../panes';
 import { useStore, type TabState } from '../store';
 import { attachWebgl, createTerminal, detachWebgl, fitTerminal, focusTerminal, openTerminal } from '../terminals';
 
 const MOD = window.catherder.platform === 'darwin' ? 'Cmd' : 'Ctrl';
 
 /** xterm 컨테이너를 붙여 두는 자리. 탭을 바꿔도 터미널 내용이 유지되도록 숨기기만 한다 */
-function TerminalPane({ tab, active }: { tab: TabState; active: boolean }) {
+function TerminalPane({ tab, visible, focused, area, split }: { tab: TabState; visible: boolean; focused: boolean; area: string; split?: SplitDir }) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const host = createTerminal(tab.id, (kind, text) => void openTerminalLink(tab.id, kind, text));
     ref.current?.appendChild(host);
     openTerminal(tab.id);
   }, [tab.id]);
+  // 패널 폭·창 크기·분할 비율이 바뀌면 터미널 크기를 맞춘다(숨긴 탭은 fitTerminal이 건너뛴다)
   useEffect(() => {
-    if (!active) {
+    let raf = 0;
+    const ro = new ResizeObserver(() => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => fitTerminal(tab.id));
+    });
+    ro.observe(ref.current!);
+    return () => {
+      ro.disconnect();
+      cancelAnimationFrame(raf);
+    };
+  }, [tab.id]);
+  useEffect(() => {
+    if (!visible) {
       detachWebgl(tab.id); // 숨긴 탭은 WebGL 컨텍스트를 반납한다
       return;
     }
     fitTerminal(tab.id);
     attachWebgl(tab.id);
-    focusTerminal(tab.id);
-  }, [active, tab.id]);
-  return <div className="term-pane" ref={ref} hidden={!active} />;
+  }, [visible, tab.id]);
+  // 분할·이동으로 자리가 바뀌면 메뉴로 옮겨 간 포커스를 되돌린다
+  useEffect(() => {
+    if (focused) focusTerminal(tab.id);
+  }, [focused, area, split, tab.id]);
+  return <div className="term-pane" ref={ref} hidden={!visible} style={{ gridArea: area }} onFocus={() => selectTab(tab.id)} />;
+}
+
+interface MenuAt {
+  id: number;
+  x: number;
+  y: number;
+}
+
+/** 탭 우클릭 메뉴: 분할, 이동, 배치 방향, 분할 해제 */
+function TabMenu({ at, split, onClose }: { at: MenuAt; split?: SplitDir; onClose: () => void }) {
+  const t = useT();
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const onDown = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('mousedown', onDown, true);
+    window.addEventListener('keydown', onKey, true);
+    window.addEventListener('blur', onClose);
+    return () => {
+      window.removeEventListener('mousedown', onDown, true);
+      window.removeEventListener('keydown', onKey, true);
+      window.removeEventListener('blur', onClose);
+    };
+  }, [onClose]);
+  const item = (label: string, run: () => void) => (
+    <button role="menuitem" onClick={() => { onClose(); run(); }}>{label}</button>
+  );
+  return (
+    <div className="menu tab-menu" role="menu" ref={ref} style={{ left: Math.min(at.x, window.innerWidth - 190), top: at.y }}>
+      {!split && item(`${t('splitRight')} (${MOD}+Shift+E)`, () => void splitTab('row', at.id))}
+      {!split && item(`${t('splitDown')} (${MOD}+Shift+O)`, () => void splitTab('column', at.id))}
+      {split && item(t('moveToOther'), () => moveTab(at.id))}
+      {split === 'column' && item(`${t('layoutRow')} (${MOD}+Shift+E)`, () => void splitTab('row', at.id))}
+      {split === 'row' && item(`${t('layoutColumn')} (${MOD}+Shift+O)`, () => void splitTab('column', at.id))}
+      {split && item(t('unsplit'), unsplitTabs)}
+    </div>
+  );
+}
+
+function TabBar({ pane, shown, focused, onMenu }: { pane: Pane; shown?: number; focused: boolean; onMenu: (at: MenuAt) => void }) {
+  const t = useT();
+  const tabs = useStore((s) => s.tabs);
+  return (
+    <div className={`tabs ${focused ? 'focused' : ''}`} role="tablist" style={{ gridArea: `bar${pane}` }}>
+      {tabs.filter((tab) => tab.pane === pane).map((tab) => (
+        <div key={tab.id} role="tab" aria-selected={tab.id === shown} className={`tab ${tab.id === shown ? 'active' : ''} ${tab.closing ? 'closing' : ''}`}
+          title={tab.title} onMouseDown={(e) => e.button === 1 && (e.preventDefault(), void closeTab(tab.id))} onClick={() => selectTab(tab.id)}
+          onContextMenu={(e) => { e.preventDefault(); onMenu({ id: tab.id, x: e.clientX, y: e.clientY }); }}>
+          {tab.agent && <AgentIcon agent={tab.agent} />}
+          <span className="tab-title">{tab.closing ? t('closing') : ''}{tab.title}</span>
+          <button className="x" title={t('closeTab', { key: `${MOD}+Shift+W` })} onClick={(e) => { e.stopPropagation(); void closeTab(tab.id); }}><Icon name="x" /></button>
+        </div>
+      ))}
+      <button className="addtab" title={t('newTab', { key: `${MOD}+Shift+T` })} onClick={() => void newTerminal(pane)}><Icon name="plus" /></button>
+    </div>
+  );
+}
+
+/** 분할선 폭(px)과 영역의 최소 크기(px) */
+const DIVIDER = 5;
+const MIN_PANE = { row: 240, column: 80 } as const;
+
+/** 분할선 드래그로 첫 영역의 비율(%)을 정한다. 더블클릭하면 반반(0) */
+function Divider({ split, onDrag }: { split: SplitDir; onDrag: (ratio: number | undefined) => void }) {
+  const t = useT();
+  const ratio = useRef<number | null>(null);
+  const dragging = useRef(false);
+
+  const save = async (splitRatio: number) => {
+    await updateSettings({ layout: { splitRatio } });
+    onDrag(undefined);
+  };
+  const end = (el: HTMLElement) => {
+    dragging.current = false;
+    el.classList.remove('drag');
+    document.body.classList.remove('resizing', 'resizing-row');
+    if (ratio.current !== null) void save(ratio.current);
+    ratio.current = null;
+  };
+
+  return (
+    <div
+      className="divider"
+      role="separator"
+      aria-orientation={split === 'row' ? 'vertical' : 'horizontal'}
+      title={t('splitDividerTip')}
+      onPointerDown={(e) => {
+        e.preventDefault();
+        e.currentTarget.setPointerCapture(e.pointerId);
+        dragging.current = true;
+        e.currentTarget.classList.add('drag');
+        document.body.classList.add(split === 'row' ? 'resizing' : 'resizing-row');
+      }}
+      onPointerMove={(e) => {
+        if (!dragging.current) return;
+        const area = e.currentTarget.parentElement!;
+        const rect = area.getBoundingClientRect();
+        const bar = parseFloat(getComputedStyle(area).getPropertyValue('--bar-h'));
+        // 상하 분할은 두 영역의 탭 줄을 뺀 높이를 나눈다
+        const size = split === 'row' ? rect.width - DIVIDER : rect.height - DIVIDER - 2 * bar;
+        const pos = split === 'row' ? e.clientX - rect.left : e.clientY - rect.top - bar;
+        const min = Math.min(MIN_PANE[split] / size, 0.5);
+        ratio.current = Math.round(Math.max(min, Math.min(1 - min, pos / size)) * 100);
+        onDrag(ratio.current);
+      }}
+      onPointerUp={(e) => end(e.currentTarget)}
+      onPointerCancel={(e) => end(e.currentTarget)}
+      onDoubleClick={() => void save(0)}
+    />
+  );
+}
+
+/** 분할 방향과 첫 영역 비율에 따른 grid 열·행 크기 */
+function gridSize(split: SplitDir | undefined, ratio: number): CSSProperties {
+  // 저장한 비율이 좌우·상하에 함께 쓰이고 창 크기도 바뀌므로, 최소 크기는 grid에서 지킨다(자리가 모자라면 반씩)
+  const min = split === 'column' ? `min(${MIN_PANE.column}px, 30%)` : `min(${MIN_PANE.row}px, calc(50% - ${DIVIDER}px))`;
+  const first = `minmax(${min}, ${ratio}fr)`;
+  const second = `minmax(${min}, ${100 - ratio}fr)`;
+  const body = 'var(--bar-h) minmax(0, 1fr)';
+  if (split === 'row') return { gridTemplateColumns: `${first} ${DIVIDER}px ${second}`, gridTemplateRows: body };
+  if (split === 'column') return { gridTemplateColumns: 'minmax(0, 1fr)', gridTemplateRows: `var(--bar-h) ${first} ${DIVIDER}px var(--bar-h) ${second}` };
+  return { gridTemplateColumns: 'minmax(0, 1fr)', gridTemplateRows: body };
 }
 
 function StartView() {
@@ -45,44 +184,31 @@ function StartView() {
 }
 
 export function TerminalArea() {
-  const t = useT();
   const tabs = useStore((s) => s.tabs);
   const activeTab = useStore((s) => s.activeTab);
-  const areaRef = useRef<HTMLDivElement>(null);
-
-  // 패널 폭·창 크기가 바뀌면 보이는 터미널 크기를 맞춘다
-  useEffect(() => {
-    const el = areaRef.current;
-    if (!el || activeTab === undefined) return;
-    let raf = 0;
-    const ro = new ResizeObserver(() => {
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(() => fitTerminal(activeTab));
-    });
-    ro.observe(el);
-    return () => {
-      ro.disconnect();
-      cancelAnimationFrame(raf);
-    };
-  }, [activeTab]);
+  const otherTab = useStore((s) => s.otherTab);
+  const split = useStore((s) => s.split);
+  const saved = useStore((s) => s.settings?.layout.splitRatio ?? 0);
+  const [drag, setDrag] = useState<number>();
+  const [menu, setMenu] = useState<MenuAt>();
+  const closeMenu = useCallback(() => setMenu(undefined), []);
+  const focused: Pane = tabs.find((tab) => tab.id === activeTab)?.pane ?? 0;
+  const bar = (pane: Pane) => <TabBar pane={pane} shown={pane === focused ? activeTab : otherTab} focused={pane === focused} onMenu={setMenu} />;
 
   return (
     <main className="center">
-      <div className="tabs" role="tablist">
-        {tabs.map((tab) => (
-          <div key={tab.id} role="tab" aria-selected={tab.id === activeTab} className={`tab ${tab.id === activeTab ? 'active' : ''} ${tab.closing ? 'closing' : ''}`}
-            title={tab.title} onMouseDown={(e) => e.button === 1 && (e.preventDefault(), void closeTab(tab.id))} onClick={() => selectTab(tab.id)}>
-            {tab.agent && <AgentIcon agent={tab.agent} />}
-            <span className="tab-title">{tab.closing ? t('closing') : ''}{tab.title}</span>
-            <button className="x" title={t('closeTab', { key: `${MOD}+Shift+W` })} onClick={(e) => { e.stopPropagation(); void closeTab(tab.id); }}><Icon name="x" /></button>
-          </div>
+      <div className={`panes ${split ? `split-${split}` : ''}`} style={gridSize(split, drag ?? (saved || 50))}>
+        {bar(0)}
+        {split && bar(1)}
+        {split && <Divider split={split} onDrag={setDrag} />}
+        {/* 탭을 옮겨 목록 순서가 바뀌어도 터미널 DOM은 움직이지 않게 만든 순서(id)로 그린다 */}
+        {[...tabs].sort((a, b) => a.id - b.id).map((tab) => (
+          <TerminalPane key={tab.id} tab={tab} visible={tab.id === activeTab || tab.id === otherTab}
+            focused={tab.id === activeTab} area={`body${tab.pane}`} split={split} />
         ))}
-        <button className="addtab" title={t('newTab', { key: `${MOD}+Shift+T` })} onClick={() => void newTerminal()}><Icon name="plus" /></button>
-      </div>
-      <div className="term-area" ref={areaRef}>
-        {tabs.map((tab) => <TerminalPane key={tab.id} tab={tab} active={tab.id === activeTab} />)}
         {!tabs.length && <StartView />}
       </div>
+      {menu && <TabMenu at={menu} split={split} onClose={closeMenu} />}
     </main>
   );
 }

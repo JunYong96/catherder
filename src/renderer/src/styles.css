@@ -71,6 +71,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   transform: translateX(-50%); border-radius: 2px; background: transparent; transition: background .12s; }
 .splitter:hover::after, .splitter.drag::after { background: var(--accent); }
 body.resizing { cursor: col-resize; user-select: none; }
+body.resizing-row { cursor: row-resize; user-select: none; }
 .panel { background: var(--panel); border: 1px solid var(--border-hi); border-radius: 12px; display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; }
 .head { display: flex; flex: none; align-items: center; justify-content: space-between;
   height: var(--bar-h); padding: 0 var(--pad); border-bottom: 1px solid var(--border-hi); font-weight: 600; }
@@ -124,7 +125,7 @@ body.resizing { cursor: col-resize; user-select: none; }
 
 /* 중앙: 터미널 */
 .center { background: var(--term); border: 1px solid var(--border-hi); border-radius: 12px; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
-.tabs { display: flex; flex: none; align-items: center; gap: 4px; height: var(--bar-h); padding: 0 var(--pad); border-bottom: 1px solid var(--border-hi); overflow-x: auto; }
+.tabs { display: flex; min-width: 0; align-items: center; gap: 4px; height: var(--bar-h); padding: 0 var(--pad); border-bottom: 1px solid var(--border-hi); overflow-x: auto; }
 .tab { display: flex; align-items: center; gap: 6px; padding: 6px 6px 6px 12px; color: var(--muted);
   border-radius: 8px; white-space: nowrap; cursor: pointer; max-width: 240px; flex: none; }
 .tab-title { overflow: hidden; text-overflow: ellipsis; }
@@ -136,11 +137,20 @@ body.resizing { cursor: col-resize; user-select: none; }
 .tab .x:hover { background: var(--border-hi); }
 .addtab { padding: 6px 10px; color: var(--muted); border-radius: 8px; flex: none; }
 .addtab:hover { background: var(--panel); color: var(--text); }
-.term-area { flex: 1; min-height: 0; position: relative; display: flex; }
-.term-pane { flex: 1; min-width: 0; padding: var(--gap) 0 var(--gap) var(--pad); }
+/* 탭 줄과 터미널을 한 grid에 둔다. 분할·이동해도 터미널 DOM의 부모가 바뀌지 않는다. 열·행 크기는 TerminalArea가 정한다 */
+.panes { flex: 1; min-height: 0; display: grid; grid-template-areas: "bar0" "body0"; }
+.panes.split-row { grid-template-areas: "bar0 divider bar1" "body0 divider body1"; }
+.panes.split-column { grid-template-areas: "bar0" "body0" "divider" "bar1" "body1"; }
+.term-pane { min-width: 0; min-height: 0; overflow: hidden; padding: var(--gap) 0 var(--gap) var(--pad); }
+.divider { grid-area: divider; background: var(--border-hi); background-clip: content-box; touch-action: none; }
+.panes.split-row .divider { cursor: col-resize; padding: 0 2px; }
+.panes.split-column .divider { cursor: row-resize; padding: 2px 0; }
+.divider:hover, .divider.drag { background-color: var(--accent); }
+.panes:is(.split-row, .split-column) .tabs.focused .tab.active { box-shadow: inset 0 -2px 0 var(--accent); }
+.menu.tab-menu { position: fixed; right: auto; top: auto; }
 .xterm-host { width: 100%; height: 100%; }
 .xterm .xterm-viewport { background-color: transparent !important; }
-.term { flex: 1; overflow: auto; padding: var(--pad); }
+.term { grid-area: body0; min-height: 0; overflow: auto; padding: var(--pad); }
 
 /* 우측: 세션 목록 */
 .search { margin: var(--gap) var(--pad); }

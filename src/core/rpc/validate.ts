@@ -40,7 +40,7 @@ const settingsPatch = obj(
     zoom: int(ZOOM_MIN, ZOOM_MAX),
     notifications: obj({ enabled: bool, done: bool, input: bool, sound: oneOf('mute', 'system') }, true),
     sleep: oneOf('on', 'agent', 'off'),
-    layout: obj({ leftWidth: int(0, PANEL_WIDTH_MAX), rightWidth: int(0, PANEL_WIDTH_MAX), leftHidden: bool, rightHidden: bool }, true),
+    layout: obj({ leftWidth: int(0, PANEL_WIDTH_MAX), rightWidth: int(0, PANEL_WIDTH_MAX), leftHidden: bool, rightHidden: bool, splitRatio: int(0, 100) }, true),
     terminal: obj({ shellId: str(64), customPath: str(1024) }, true),
     agentVisible: obj({ claude: bool, codex: bool, gemini: bool }, true),
     workspacePath: str(1024),

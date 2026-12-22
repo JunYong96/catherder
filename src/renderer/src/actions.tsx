@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { AGENT_NAMES, type AgentAttention, type AgentId, type AgentUsage, type DeepPartial, type PackageInfo, type ResumeFailure, type Settings, type TerminalInfo } from '../../shared/protocol';
 import { t, type TKey } from './i18n';
 import { AgentIcon } from './icons';
+import * as panes from './panes';
 import { core } from './rpc';
 import { getState, setState, type DialogAction, type State } from './store';
 import { currentSize, disposeAllTerminals, disposeTerminal, focusTerminal, setTerminalTheme } from './terminals';
@@ -39,7 +40,7 @@ export async function connect(port: MessagePort): Promise<void> {
   if (!firstConnect) {
     // Core가 다시 시작되면 그 안의 터미널도 모두 종료된 상태다
     disposeAllTerminals();
-    setState({ tabs: [], activeTab: undefined });
+    setState({ tabs: [], activeTab: undefined, otherTab: undefined, split: undefined });
     toast(t('coreRestarted'));
   }
   firstConnect = false;
@@ -198,7 +199,8 @@ function onAttention(a: AgentAttention): void {
   const s = getState();
   const n = s.settings?.notifications;
   if (!n?.enabled || !(a.kind === 'done' ? n.done : n.input)) return;
-  if (document.hasFocus() && s.activeTab === a.terminalId && !s.settingsOpen) return;
+  // 분할했으면 양쪽에 보이는 탭 모두 보고 있는 것으로 본다
+  if (document.hasFocus() && (s.activeTab === a.terminalId || s.otherTab === a.terminalId) && !s.settingsOpen) return;
   window.catherder.notify({
     title: t(a.kind === 'done' ? 'notifyDone' : 'notifyInput'),
     body: t('notifyBody', { agent: AGENT_NAMES[a.agent], title: a.title }),
@@ -281,38 +283,59 @@ export async function removePackage(id: string): Promise<void> {
 
 // ---- 터미널 (F1) ----
 
-function addTab(t: TerminalInfo): void {
-  setState((s) => ({ tabs: s.tabs.some((x) => x.id === t.id) ? s.tabs : [...s.tabs, t], activeTab: t.id }));
+function addTab(t: TerminalInfo, pane?: panes.Pane): void {
+  setState((s) => panes.add(s, t, pane));
 }
 
 function removeTab(id: number): void {
   disposeTerminal(id);
-  setState((s) => {
-    const i = s.tabs.findIndex((t) => t.id === id);
-    if (i < 0) return {};
-    const tabs = s.tabs.filter((t) => t.id !== id);
-    const activeTab = s.activeTab === id ? (tabs[i] ?? tabs[i - 1])?.id : s.activeTab;
-    return { tabs, activeTab };
-  });
+  setState((s) => panes.remove(s, id));
 }
 
-export async function newTerminal(): Promise<void> {
+/** pane: 탭 줄의 +를 누른 영역. 없으면 포커스 영역 */
+export async function newTerminal(pane?: panes.Pane): Promise<void> {
   try {
-    addTab(await core.request('terminal.open', currentSize()));
+    addTab(await core.request('terminal.open', currentSize(getState().activeTab)), pane);
   } catch (err) {
     fail(err);
   }
 }
 
 export function selectTab(id: number): void {
-  setState({ activeTab: id });
+  setState((s) => panes.select(s, id));
 }
 
 export function cycleTab(dir: 1 | -1): void {
-  const { tabs, activeTab } = getState();
-  if (tabs.length < 2) return;
-  const i = tabs.findIndex((t) => t.id === activeTab);
-  setState({ activeTab: tabs[(i + dir + tabs.length) % tabs.length].id });
+  setState((s) => panes.cycle(s, dir));
+}
+
+let splitting = false;
+
+/** 터미널 영역을 나눈다. 탭이 하나뿐이면 새 영역에 새 셸을 연다. 이미 나뉘어 있으면 방향만 바꾼다 */
+export async function splitTab(dir: panes.SplitDir, id = getState().activeTab): Promise<void> {
+  if (id === undefined || splitting) return;
+  const s = getState();
+  if (s.split || s.tabs.length > 1) {
+    setState(panes.split(s, id, dir));
+    return;
+  }
+  splitting = true; // 단축키를 누르고 있어도 셸을 하나만 연다
+  try {
+    const t = await core.request('terminal.open', currentSize(id));
+    setState((now) => panes.split(panes.add(now, t), t.id, dir));
+  } catch (err) {
+    fail(err);
+  } finally {
+    splitting = false;
+  }
+}
+
+export function moveTab(id: number): void {
+  setState((s) => panes.move(s, id));
+}
+
+export function unsplitTabs(): void {
+  setState((s) => panes.unsplit(s));
 }
 
 /** 에이전트가 실행 중인 탭은 확인 후 세션을 먼저 정상 종료하고 닫는다. 일반 셸 탭은 바로 닫는다 (F1-4) */
@@ -393,7 +416,7 @@ const FAILURE_TEXT: Record<Exclude<ResumeFailure, 'external'>, TKey> = {
 
 export async function activateSession(sessionId: string): Promise<void> {
   try {
-    const r = await core.request('terminal.resume', { sessionId, ...currentSize() });
+    const r = await core.request('terminal.resume', { sessionId, ...currentSize(getState().activeTab) });
     if (r.ok) {
       if (r.existing) selectTab(r.terminal.id); // 이미 열린 세션은 기존 탭으로 이동 (F3-7)
       else addTab(r.terminal);
@@ -448,7 +471,7 @@ export async function startSessionFlow(pkg: PackageInfo): Promise<void> {
   const agent = (await dialog(t('newSessionTitle', { name: pkg.displayName }), pick, [{ label: t('cancel'), value: 'cancel' }])) as AgentId | null;
   if (!agent) return;
   try {
-    const r = await core.request('terminal.startSession', { packageId: pkg.id, agent, ...currentSize() });
+    const r = await core.request('terminal.startSession', { packageId: pkg.id, agent, ...currentSize(getState().activeTab) });
     if (r.ok) {
       addTab(r.terminal);
       return;

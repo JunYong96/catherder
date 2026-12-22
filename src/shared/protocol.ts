@@ -118,8 +118,8 @@ export interface Settings {
   /** 알림 (F5-3) */
   notifications: { enabled: boolean; done: boolean; input: boolean; sound: 'mute' | 'system' };
   sleep: SleepMode;
-  /** 패널 폭(px, 0이면 기본 폭)과 숨김 상태 */
-  layout: { leftWidth: number; rightWidth: number; leftHidden: boolean; rightHidden: boolean };
+  /** 패널 폭(px, 0이면 기본 폭)과 숨김 상태, 터미널 분할 비율(첫 영역의 %, 0이면 반반) */
+  layout: { leftWidth: number; rightWidth: number; leftHidden: boolean; rightHidden: boolean; splitRatio: number };
   /** 우측 워크스페이스 목록의 기준 경로. 이 경로 아래에서 시작한 세션을 모두 보여준다. 비어 있으면 설정 전 */
   workspacePath: string;
   /** 폴더 선택 창을 마지막으로 연 위치 */

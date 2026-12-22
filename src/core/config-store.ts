@@ -28,7 +28,7 @@ export const DEFAULT_SETTINGS: Settings = {
   notifications: { enabled: true, done: true, input: true, sound: 'system' },
   // 미결 16 결정: 기본은 '에이전트'(작업 중에만 절전·화면 꺼짐을 막는다)
   sleep: 'agent',
-  layout: { leftWidth: 0, rightWidth: 0, leftHidden: false, rightHidden: false },
+  layout: { leftWidth: 0, rightWidth: 0, leftHidden: false, rightHidden: false, splitRatio: 0 },
   workspacePath: '',
   lastPickDir: '',
   // 미결 13 결정: 사용량 API 직접 조회, 기본 켜짐
@@ -185,6 +185,8 @@ function mergeSettings(base: Settings, patch: DeepPartial<Settings>): Settings {
     for (const k of ['leftHidden', 'rightHidden'] as const) {
       if (typeof patch.layout[k] === 'boolean') out.layout[k] = patch.layout[k]!;
     }
+    const ratio = patch.layout.splitRatio;
+    if (typeof ratio === 'number' && Number.isFinite(ratio)) out.layout.splitRatio = Math.min(100, Math.max(0, Math.round(ratio)));
   }
   if (typeof patch.workspacePath === 'string') out.workspacePath = patch.workspacePath.trim();
   if (typeof patch.lastPickDir === 'string') out.lastPickDir = patch.lastPickDir;
