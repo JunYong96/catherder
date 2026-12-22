@@ -15,7 +15,7 @@ const isMac = window.catherder.platform === 'darwin';
 
 const THEMES: Record<Theme, ITheme> = {
   dark: {
-    background: '#151319', foreground: '#ece8f0', cursor: '#f2b84b', cursorAccent: '#151319',
+    background: '#1a1b1e', foreground: '#dfe1e5', cursor: '#f2b84b', cursorAccent: '#1a1b1e',
     selectionBackground: 'rgba(242, 184, 75, 0.35)',
   },
   light: {

@@ -99,7 +99,7 @@ async function main(): Promise<void> {
     minWidth: 820,
     minHeight: 520,
     show: false,
-    backgroundColor: '#100f13',
+    backgroundColor: '#26282c',
     title: 'CatHerder',
     // Windows는 창 테두리 없이 타이틀바를 직접 그린다. macOS는 신호등 버튼을 남긴다(미결 12)
     ...(isMac ? { titleBarStyle: 'hiddenInset' as const } : { frame: false }),
