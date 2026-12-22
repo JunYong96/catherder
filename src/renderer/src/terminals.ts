@@ -9,7 +9,7 @@ import '@fontsource/cascadia-mono/symbols2-400.css';
 import '@fontsource/cascadia-mono/symbols2-700.css';
 import type { Theme } from '../../shared/protocol';
 import { core } from './rpc';
-import { osc8Handler, registerTerminalLinks, type LinkKind } from './terminal-links';
+import { osc8Handler, registerTerminalLinks, registerTerminalName, type LinkKind } from './terminal-links';
 
 const isMac = window.catherder.platform === 'darwin';
 
@@ -139,6 +139,7 @@ export function createTerminal(id: number, onLink: (kind: LinkKind, text: string
   const fit = new FitAddon();
   term.loadAddon(fit);
   registerTerminalLinks(term, isMac, onLink);
+  registerTerminalName(term, (data) => term.input(data, false));
   const entry = { term, fit, el };
   entries.set(id, entry);
   term.onData((data) => core.notify('terminal.write', { id, data }));

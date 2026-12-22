@@ -119,7 +119,19 @@ export function registerTerminalLinks(term: Terminal, isMac: boolean, open: Open
   });
 }
 
-/** OSC 8 하이퍼링크 처리. 기본 처리는 확인창을 띄운 뒤 새 창을 여는데, 새 창은 막혀 있어 아무 일도 일어나지 않는다 */
+/**
+ * 터미널 이름 조회(XTVERSION, `CSI > q`)에 xterm.js라고 답한다. xterm 6.0.0은 이 조회에 답하지 않는다.
+ * Claude Code는 xterm.js에서는 링크 열기를 터미널에 맡기는데, 모르면 Ctrl+클릭 한 번에 양쪽이 열어 탭이 두 개가 된다.
+ */
+export function registerTerminalName(term: Terminal, reply: (data: string) => void): void {
+  term.parser.registerCsiHandler({ prefix: '>', final: 'q' }, (params) => {
+    if (params[0]) return false;
+    reply('\x1bP>|xterm.js(6.0.0)\x1b\\');
+    return true;
+  });
+}
+
+/** OSC 8 하이퍼링크 처리.기본 처리는 확인창을 띄운 뒤 새 창을 여는데, 새 창은 막혀 있어 아무 일도 일어나지 않는다 */
 export function osc8Handler(isMac: boolean, open: Open): ILinkHandler {
   return {
     allowNonHttpProtocols: true,

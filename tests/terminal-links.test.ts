@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findLinks, linkFromUri, registerTerminalLinks } from '../src/renderer/src/terminal-links';
+import { findLinks, linkFromUri, registerTerminalLinks, registerTerminalName } from '../src/renderer/src/terminal-links';
 
 const texts = (s: string) => findLinks(s).map((l) => `${l.kind}:${l.text}`);
 
@@ -121,6 +121,19 @@ describe('registerTerminalLinks', () => {
     expect(opened).toEqual([]);
     link.activate({ ctrlKey: true, metaKey: false });
     expect(opened).toEqual(['path:src/a.ts']);
+  });
+});
+
+describe('registerTerminalName', () => {
+  it('터미널 이름 조회에만 xterm.js라고 답한다', () => {
+    let handler: ((params: number[]) => boolean) | undefined;
+    const sent: string[] = [];
+    const term = { parser: { registerCsiHandler: (_id: unknown, h: typeof handler) => void (handler = h) } };
+    registerTerminalName(term as never, (d) => void sent.push(d));
+    expect(handler!([1])).toBe(false);
+    expect(sent).toEqual([]);
+    expect(handler!([0])).toBe(true);
+    expect(sent).toEqual(['\x1bP>|xterm.js(6.0.0)\x1b\\']);
   });
 });
 
