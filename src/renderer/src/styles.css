@@ -65,7 +65,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 
 /* 열 구성: 좌측 | 경계선 | 중앙 | 경계선 | 우측. 좌우 폭(--lw, --rw)은 드래그로 바뀌고 중앙이 나머지를 차지한다 */
 .app { --lw: 280px; --rw: 340px; flex: 1; min-height: 0; display: grid;
-  grid-template-columns: var(--lw) var(--gap) minmax(0, 1fr) var(--gap) var(--rw); padding: var(--gap); }
+  grid-template-columns: var(--lw) var(--gap) minmax(0, 1fr) var(--gap) var(--rw); padding: 2px var(--gap) var(--gap); } /* 위는 타이틀바 안의 여백이 있어 좁게 */
 .app.hide-left { grid-template-columns: minmax(0, 1fr) var(--gap) var(--rw); }
 .app.hide-right { grid-template-columns: var(--lw) var(--gap) minmax(0, 1fr); }
 .app.hide-left.hide-right { grid-template-columns: minmax(0, 1fr); }
