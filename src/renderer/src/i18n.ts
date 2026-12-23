@@ -11,7 +11,6 @@ const ko = {
 
   // 패키지
   packages: '패키지',
-  add: '추가',
   addPackage: '패키지 추가',
   pkgAdded: '패키지를 추가했습니다: {name}',
   pkgDuplicate: '이미 등록된 패키지입니다',
@@ -310,7 +309,6 @@ const en: Dict = {
   coreRestarted: 'The internal process restarted, so open terminals were closed',
 
   packages: 'Packages',
-  add: 'Add',
   addPackage: 'Add package',
   pkgAdded: 'Package added: {name}',
   pkgDuplicate: 'This package is already registered',

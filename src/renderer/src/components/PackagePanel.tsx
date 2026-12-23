@@ -185,7 +185,7 @@ export function PackagePanel() {
       <ActiveSessions sessions={all.sessions} packages={packages} loading={!ready || (all.scanning && !all.sessions.length)} />
       <div className="head">
         <span>{t('packages')} <span className="sub">{packages.length || ''}</span></span>
-        <button className="primary" onClick={() => void addPackageFlow()}><Icon name="plus" /> {t('add')}</button>
+        <button className="primary" title={t('addPackage')} aria-label={t('addPackage')} onClick={() => void addPackageFlow()}><Icon name="plus" /></button>
       </div>
       <div className="scroll">{body}</div>
     </aside>

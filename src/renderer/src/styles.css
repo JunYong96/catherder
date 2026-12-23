@@ -85,6 +85,9 @@ body.resizing-row { cursor: row-resize; user-select: none; }
 .icon-btn { color: var(--muted); padding: 2px 6px; border-radius: 4px; }
 .icon-btn:hover { background: var(--panel2); color: var(--text); }
 .primary { background: var(--accent); color: var(--on-accent); font-weight: 600; border-radius: 8px; padding: 4px 12px; }
+/* 패키지 머리글의 '+'는 채움 없이 흐리게 두고, 올렸을 때만 배경을 준다 */
+.head .primary { background: none; color: var(--muted); font-weight: 400; padding: 2px 8px; border-radius: 6px; }
+.head .primary:hover { background: var(--panel2); color: var(--text); }
 
 /* 좌측: 패키지/브랜치 */
 /* 좌측 상단: 사용 중인 세션. 5줄까지만 보이고 그보다 많으면 스크롤 (한 줄 = 26px) */
