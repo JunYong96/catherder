@@ -30,7 +30,7 @@ const ko = {
   // 세션 목록
   workspaceSessions: '워크스페이스 세션',
   refreshSessions: '세션 목록 새로고침',
-  searchPlaceholder: '세션 검색 (제목, 프롬프트, 패키지, 브랜치, 에이전트)',
+  searchPlaceholder: '세션 검색',
   noResults: '검색 결과가 없습니다',
   noSessions: '세션이 없습니다',
   noPackages: '등록된 패키지가 없습니다',
@@ -327,7 +327,7 @@ const en: Dict = {
 
   workspaceSessions: 'Workspace sessions',
   refreshSessions: 'Refresh session list',
-  searchPlaceholder: 'Search sessions (title, prompt, package, branch, agent)',
+  searchPlaceholder: 'Search sessions',
   noResults: 'No results',
   noSessions: 'No sessions',
   noPackages: 'No packages registered',

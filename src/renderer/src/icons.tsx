@@ -25,7 +25,8 @@ export function IconSprite() {
         <symbol id="i-max" viewBox="0 0 16 16"><rect x="3.5" y="3.5" width="9" height="9" rx="1.5" /></symbol>
         <symbol id="i-restore" viewBox="0 0 16 16"><rect x="3.5" y="5.5" width="7" height="7" rx="1.2" /><path d="M6 5.5V4.2a.7.7 0 0 1 .7-.7h5.1a.7.7 0 0 1 .7.7v5.1a.7.7 0 0 1-.7.7h-1.3" /></symbol>
         {/* 에이전트: 색뿐 아니라 모양으로도 구분 (Claude 별표, Codex 프롬프트, Gemini 별) */}
-        <symbol id="i-claude" viewBox="0 0 16 16"><path d="M8 2v12M2.8 5l10.4 6M2.8 11l10.4-6" /></symbol>
+        <symbol id="i-external" viewBox="0 0 16 16"><path d="M7 3.5H3.5v9h9V9M9.5 3h3.5v3.5M12.8 3.2L7.5 8.5" /></symbol>
+        <symbol id="i-claude" viewBox="75 75 1050 1050"><path fill="currentColor" stroke="none" d="M318 126L350 81L368 75L412 81L430 97L501 256L589 428L604 475L610 475L616 395L626 305L640 152L657 112L689 90L715 103L735 132L720 232L680 444L689 444L700 434L743 377L815 287L884 212L908 193L953 193L986 242L972 292L890 398L831 477L797 536L800 540L932 513L1081 488L1117 505L1121 521L1107 556L1022 578L919 598L769 634L770 638L866 646L939 646L1070 656L1104 679L1125 707L1121 728L1068 754L941 724L771 683L764 684L764 688L812 735L899 813L1009 916L1014 942L1001 961L985 959L890 887L767 783L763 784L763 790L884 973L889 1019L882 1036L855 1045L826 1040L766 955L704 860L654 776L648 779L619 1096L605 1113L573 1125L546 1105L533 1073L546 1014L577 858L590 774L597 745L591 744L528 831L432 959L357 1040L339 1047L308 1031L310 1003L328 976L429 848L495 761L536 713L535 707L255 887L206 893L185 874L188 841L198 830L279 774L488 657L491 647L487 642L330 636L123 627L98 621L75 591L77 575L98 561L367 579L475 590L491 590L493 583L483 575L380 505L267 430L178 367L162 347L155 303L184 271L222 274L233 277L356 372L462 450L480 464L486 460L486 456L420 337L330 184L320 148Z" /></symbol>
         <symbol id="i-codex" viewBox="0 0 16 16"><path d="M3 4.5L6.5 8 3 11.5M8.5 11.5H13" /></symbol>
         <symbol id="i-gemini" viewBox="0 0 16 16"><path d="M8 1.5C8.6 5.1 10.9 7.4 14.5 8 10.9 8.6 8.6 10.9 8 14.5 7.4 10.9 5.1 8.6 1.5 8 5.1 7.4 7.4 5.1 8 1.5z" fill="currentColor" /></symbol>
       </defs>
@@ -34,7 +35,7 @@ export function IconSprite() {
 }
 
 export type IconName =
-  | 'x' | 'plus' | 'chevron' | 'more' | 'refresh' | 'branch' | 'terminal' | 'folder-plus' | 'warn' | 'play' | 'gear' | 'min' | 'max' | 'restore' | 'cup' | 'start' | 'clock'
+  | 'x' | 'external' | 'plus' | 'chevron' | 'more' | 'refresh' | 'branch' | 'terminal' | 'folder-plus' | 'warn' | 'play' | 'gear' | 'min' | 'max' | 'restore' | 'cup' | 'start' | 'clock'
   | AgentId;
 
 export function Icon({ name }: { name: IconName }) {

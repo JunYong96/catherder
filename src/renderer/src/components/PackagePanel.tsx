@@ -2,7 +2,7 @@ import { memo, useEffect, useMemo, useRef, type KeyboardEvent } from 'react';
 import type { PackageInfo, SessionSummary } from '../../../shared/protocol';
 import { activateSession, addPackageFlow, removePackage, startSessionFlow } from '../actions';
 import { activeFoldKeys, activeSessions, branchKey, clearOverrides, isOpen, packageKey } from '../fold';
-import { age, initials, shortModel } from '../format';
+import { age, initials } from '../format';
 import { useT } from '../i18n';
 import { AgentIcon, Chevron, Icon, Logo, StatusIcon } from '../icons';
 import { sameFields, setState, useStore } from '../store';
@@ -30,13 +30,12 @@ const SessionRow = memo(SessionRowView, (a, b) => a.indent === b.indent && sameF
 function SessionRowView({ s, indent }: { s: SessionSummary; indent: 1 | 2 }) {
   const t = useT();
   return (
-    <div className={`sess ${indent === 1 ? 'nobranch' : ''}`} role="button" tabIndex={0} title={s.title}
+    <div className={`sess ${indent === 1 ? 'nobranch' : ''}`} role="button" tabIndex={0} title={s.model ? `${s.title} · ${s.model}` : s.title}
       onClick={() => void activateSession(s.id)} onKeyDown={(e) => e.key === 'Enter' && void activateSession(s.id)}>
       <StatusIcon runtime={s.runtime} />
       <AgentIcon agent={s.agent} />
       <span className="stitle">{s.title}</span>
-      {s.external && <span className="tag ext" title={t('externalTip')}>{t('external')}</span>}
-      <span className="model">{shortModel(s.model)}</span>
+      {s.external && <span className="ext-ic" title={t('externalTip')} aria-label={t('external')}><Icon name="external" /></span>}
       <span className="time">{age(s.lastActivityAt)}</span>
     </div>
   );

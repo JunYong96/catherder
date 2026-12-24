@@ -111,7 +111,9 @@ body.resizing-row { cursor: row-resize; user-select: none; }
 .sess.nobranch { padding-left: calc(var(--pad) + var(--indent) - 6px); }
 .sess:hover { background: var(--panel2); }
 .sess .stitle { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sess .model { color: var(--muted); font: 10px Consolas, Menlo, monospace; white-space: nowrap; }
+/* 왼쪽 세션 줄: 모델명은 툴팁으로, '외부'는 작은 아이콘으로 두어 제목 자리를 넓힌다 */
+.ext-ic { flex: none; display: inline-flex; color: var(--accent); }
+.ext-ic .i { width: 12px; height: 12px; }
 .pkg-head, .branch, .sess { margin: 0 6px; border-radius: 6px; padding-right: 8px; }
 /* 세션 상태: 고양이 발바닥 하나로 그린다. 작업 중=초록+발가락이 차례로 톡톡 / 대기=회색 / 실행 중 아님=흐린 회색 / 알 수 없음=점선 윤곽 */
 .paw { fill: currentColor; stroke: none; }
