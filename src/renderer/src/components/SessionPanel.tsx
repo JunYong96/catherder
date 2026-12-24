@@ -1,7 +1,7 @@
 import { memo, useEffect, useMemo, useState } from 'react';
-import { AGENT_NAMES, type SessionView } from '../../../shared/protocol';
+import type { SessionView } from '../../../shared/protocol';
 import { activateSession, copyText, deleteSession, openSessionDir, openSettings, refreshSessions, setQuery } from '../actions';
-import { ago } from '../format';
+import { ago, shortModel } from '../format';
 import { useT } from '../i18n';
 import { AgentIcon, Chevron, Icon } from '../icons';
 import { sameFields, setState, toggleIn, useStore } from '../store';
@@ -60,13 +60,12 @@ function SessionCardView({ s, missing, menuOpen, setMenu }: { s: SessionView; mi
       {s.firstPrompt && <div className="preview"><b>{t('prompt')}</b> {s.firstPrompt}</div>}
       <div className="foot">
         <AgentIcon agent={s.agent} />
-        <span>{AGENT_NAMES[s.agent]}</span>
         {s.runtime === 'working' && <span className="tag run">{t('tagWorking')}</span>}
         {s.runtime === 'waiting' && <span className="tag wait">{t('tagWaiting')}</span>}
-        {s.external && <span className="tag ext">{t('tagExternal')}</span>}
+        {s.external && <span className="tag ext" title={t('externalTip')}>{t('external')}</span>}
         {missing && <span className="tag warn">{t('tagPathMissing')}</span>}
         <span title={t('turnsTip')}>{t('turns', { n: s.turnCount, ago: ago(s.lastActivityAt) })}</span>
-        <span className="model">{s.model ?? ''}</span>
+        <span className="model" title={s.model}>{shortModel(s.model)}</span>
       </div>
       <div className="actions">
         {/* 이미 탭에 열린 세션은 채운 버튼·터미널 아이콘으로 새로 여는 버튼과 구별한다 */}
