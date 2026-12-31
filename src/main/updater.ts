@@ -44,11 +44,13 @@ export class UpdateService {
     private readonly d: UpdaterDeps,
     private readonly publicKeyPem: string = UPDATE_PUBLIC_KEY_PEM,
     packaged: boolean = app.isPackaged,
+    platform: NodeJS.Platform = process.platform,
   ) {
     const keyOk = publicKeyPem.includes('BEGIN PUBLIC KEY');
-    this.state = { enabled: packaged && keyOk, phase: 'idle' };
+    // macOS 앱은 개발자 인증서로 서명하지 않아 앱 안에서 업데이트를 설치할 수 없다
+    this.state = { enabled: packaged && keyOk && platform !== 'darwin', phase: 'idle' };
     if (!this.state.enabled) {
-      d.log(`업데이트 기능 꺼짐 (설치된 앱=${packaged}, 서명 키=${keyOk})`);
+      d.log(`업데이트 기능 꺼짐 (설치된 앱=${packaged}, 서명 키=${keyOk}, OS=${platform})`);
       return;
     }
     // 자동 다운로드·종료 시 자동 설치·다운그레이드·시험판은 쓰지 않는다

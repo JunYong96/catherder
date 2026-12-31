@@ -93,11 +93,11 @@ export function readUsageCache(ch: ClaudeHome): Snapshot | undefined {
   return p ? { ...p, fetchedAt: at, source: 'cache' } : undefined;
 }
 
-/** 로그인 토큰. 값은 호출한 곳에서 요청 한 번에만 쓴다 */
-export function readAccessToken(ch: ClaudeHome, now: number): { token: string } | { problem: 'noLogin' | 'expired' } {
+/** 로그인 토큰. 값은 호출한 곳에서 요청 한 번에만 쓴다. secret(키체인 값)이 있으면 파일 대신 그것을 해석한다 */
+export function readAccessToken(ch: ClaudeHome, now: number, secret?: string): { token: string } | { problem: 'noLogin' | 'expired' } {
   let o: unknown;
   try {
-    o = JSON.parse(fs.readFileSync(ch.credentialsFile, 'utf8'));
+    o = JSON.parse(secret ?? fs.readFileSync(ch.credentialsFile, 'utf8'));
   } catch {
     return { problem: 'noLogin' };
   }
@@ -115,6 +115,8 @@ export interface UsageDeps {
   serverQuery: () => boolean;
   onChange: (u: AgentUsage) => void;
   log: (msg: string) => void;
+  /** 로그인 정보를 키체인에 두는 OS(macOS)에서만 준다 */
+  readSecret?: (service: string) => Promise<string | undefined>;
 }
 
 export class ClaudeUsageMonitor {
@@ -157,7 +159,8 @@ export class ClaudeUsageMonitor {
     }
     if (this.checking || now - this.lastAttempt < USAGE_MIN_GAP_MS || now < this.blockedUntil) return this.view();
     this.lastAttempt = now;
-    const tok = readAccessToken(this.ch, now);
+    const secret = this.d.readSecret ? await this.d.readSecret(this.ch.keychainService) : undefined;
+    const tok = readAccessToken(this.ch, now, secret);
     if ('problem' in tok) {
       this.problem = tok.problem;
       return this.emit();

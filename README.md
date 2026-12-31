@@ -2,9 +2,9 @@
 
 여러 폴더(패키지)에 흩어진 AI 코딩 에이전트 세션을 한곳에서 찾아 보고, 앱 안의 터미널에서 바로 이어 실행하는 데스크톱 앱이다.
 
-- 현재 버전: 1.6.1 (**Windows**, 에이전트는 **Claude Code**)
+- 현재 버전: 1.6.1 (**Windows·macOS**, 에이전트는 **Claude Code**)
 - 라이선스: MIT (`LICENSE`)
-- macOS, Codex, Gemini CLI는 이후 버전에서 지원한다.
+- Codex, Gemini CLI는 이후 버전에서 지원한다.
 
 ## 설치 (Windows)
 
@@ -13,6 +13,16 @@
 3. 시작 메뉴 또는 바탕화면의 **CatHerder**로 실행한다.
 4. 제거: Windows 설정 → 앱 → CatHerder. 설정과 패키지 목록(`%APPDATA%\CatHerder`)은 남는다.
 5. 1.2.0 이상이 설치돼 있으면 이후 버전은 앱 안에서 업데이트한다(아래 사용 16번). 1.2.0 미만에서는 새 설치 파일을 직접 설치한다.
+
+## 설치 (macOS)
+
+1. Apple Silicon은 `CatHerder-<버전>-arm64.dmg`, Intel은 `CatHerder-<버전>-x64.dmg`를 연다.
+2. **CatHerder**를 **응용 프로그램** 폴더로 끌어다 놓는다.
+3. Apple 개발자 서명·공증이 없어 처음 실행은 차단된다. **시스템 설정 → 개인정보 보호 및 보안**에서 **그래도 열기**를 누른다.
+4. 앱 안 업데이트는 없다. 새 버전은 새 dmg를 받아 덮어쓴다.
+5. 제거: 응용 프로그램에서 CatHerder를 휴지통으로 옮긴다. 설정과 패키지 목록(`~/Library/Application Support/CatHerder`)은 남는다.
+
+아래 사용법의 `Ctrl` 단축키는 macOS에서 `Cmd`이고, 사용 16번(업데이트)은 Windows에만 해당한다.
 
 ## 사용
 
@@ -39,7 +49,8 @@
 npm install
 npm run dev        # 개발 실행
 npm test           # 테스트
-npm run dist:win   # 설치 파일 생성 → dist/ (배포할 파일은 release/<버전>/으로 옮긴다)
+npm run dist:win   # Windows 설치 파일 생성 → dist/ (배포할 파일은 release/<버전>/으로 옮긴다)
+npm run dist:mac   # macOS dmg(arm64, x64) 생성 → dist/ (macOS에서 실행)
 ```
 
 ## 문서

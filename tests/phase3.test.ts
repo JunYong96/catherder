@@ -253,3 +253,17 @@ describe('3차 설정', () => {
     expect(check({ packageId: 'p1', cols: 80, rows: 24 })).toThrow();
   });
 });
+
+describe('macOS 키체인 로그인 정보', () => {
+  const secret = JSON.stringify({ claudeAiOauth: { accessToken: 'from-keychain', expiresAt: NOW + 1 } });
+
+  it('항목 이름: 기본 폴더는 접미사 없음, CLAUDE_CONFIG_DIR은 경로 해시가 붙는다', () => {
+    expect(defaultClaudeHome('/h', {}).keychainService).toBe('Claude Code-credentials');
+    expect(defaultClaudeHome('/h', { CLAUDE_CONFIG_DIR: '/c' }).keychainService).toMatch(/^Claude Code-credentials-[0-9a-f]{8}$/);
+  });
+  it('키체인 값이 있으면 파일 대신 그 토큰을 쓰고, 없으면 파일을 읽는다', () => {
+    const ch = makeHome({ creds: { claudeAiOauth: { accessToken: 'from-file' } } });
+    expect(readAccessToken(ch, NOW, secret)).toEqual({ token: 'from-keychain' });
+    expect(readAccessToken(ch, NOW, undefined)).toEqual({ token: 'from-file' });
+  });
+});

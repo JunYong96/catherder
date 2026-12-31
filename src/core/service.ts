@@ -9,6 +9,7 @@ import {
 } from '../shared/protocol';
 import { readClaudeAccount } from './agents/claude/account';
 import { defaultClaudeHome, type ClaudeHome } from './agents/claude/home';
+import { readKeychainSecret } from './agents/claude/keychain';
 import type { AgentAdapter, LiveSession } from './agents/types';
 import { isPidAlive } from './agents/claude/adapter';
 import { attentionKind } from './attention';
@@ -108,6 +109,7 @@ export class CoreService implements RpcHandler {
       serverQuery: () => this.config.settings.usage.serverQuery,
       onChange: (u) => o.emit('usage.changed', [u]),
       log: o.log,
+      readSecret: this.platform.id === 'darwin' ? readKeychainSecret : undefined,
     });
     this.index = new SessionIndex(
       path.join(o.userDataDir, 'index.db'),

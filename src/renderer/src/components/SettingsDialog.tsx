@@ -391,7 +391,8 @@ const SECTIONS: { id: string; label: TKey; render: () => ReactNode }[] = [
   { id: 'noti', label: 'secNoti', render: () => <NotificationSection /> },
   { id: 'stats', label: 'secStats', render: () => <StatsSection /> },
   { id: 'design', label: 'secDesign', render: () => <DesignSection /> },
-  { id: 'update', label: 'secUpdate', render: () => <UpdateSection /> },
+  // macOS는 앱 안 업데이트가 없어 분류를 숨긴다
+  ...(window.catherder.platform === 'darwin' ? [] : [{ id: 'update', label: 'secUpdate' as const, render: () => <UpdateSection /> }]),
 ];
 
 export function SettingsDialog() {
