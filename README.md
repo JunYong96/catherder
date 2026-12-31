@@ -2,7 +2,7 @@
 
 여러 폴더(패키지)에 흩어진 AI 코딩 에이전트 세션을 한곳에서 찾아 보고, 앱 안의 터미널에서 바로 이어 실행하는 데스크톱 앱이다.
 
-- 현재 버전: 1.6.1 (**Windows·macOS**, 에이전트는 **Claude Code**)
+- 현재 버전: 1.7.0 (**Windows·macOS**, 에이전트는 **Claude Code**)
 - 라이선스: MIT (`LICENSE`)
 - Codex, Gemini CLI는 이후 버전에서 지원한다.
 
@@ -22,7 +22,7 @@
 4. 앱 안 업데이트는 없다. 새 버전은 새 dmg를 받아 덮어쓴다.
 5. 제거: 응용 프로그램에서 CatHerder를 휴지통으로 옮긴다. 설정과 패키지 목록(`~/Library/Application Support/CatHerder`)은 남는다.
 
-아래 사용법의 `Ctrl` 단축키는 macOS에서 `Cmd`이고, 사용 16번(업데이트)은 Windows에만 해당한다.
+아래 사용법은 Windows 기준이다. macOS에서는 `Ctrl` 단축키 대신 `Cmd`를 쓰고(탭 전환은 `Ctrl+Tab` 그대로), claude 화면의 글자 선택은 **Option+드래그**로 한다(사용 7번). 앱 안 업데이트(사용 16번)는 없다.
 
 ## 사용
 
