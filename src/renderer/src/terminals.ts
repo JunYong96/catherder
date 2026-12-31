@@ -113,11 +113,13 @@ function attachClipboard(term: Terminal, el: HTMLElement): void {
 
 /** 앱 단축키 (미결 22): 새 탭, 탭 닫기, 탭 전환, 좌우·상하 분할, 설정 */
 export function isAppShortcut(e: KeyboardEvent): boolean {
+  if (e.altKey) return false;
+  // 탭 전환은 macOS에서도 Ctrl+Tab이다(Cmd+Tab은 OS의 앱 전환이 가져간다)
+  if (e.code === 'Tab') return e.ctrlKey;
   const mod = isMac ? e.metaKey : e.ctrlKey;
-  if (!mod || e.altKey) return false;
+  if (!mod) return false;
   if (e.shiftKey && ['KeyT', 'KeyW', 'KeyE', 'KeyO'].includes(e.code)) return true;
-  if (e.code === 'Tab' || e.code === 'Comma') return true;
-  return false;
+  return e.code === 'Comma';
 }
 
 /** onLink: 출력의 URL·경로를 Ctrl(macOS는 Cmd)+클릭했을 때 부른다 */
@@ -133,6 +135,8 @@ export function createTerminal(id: number, onLink: (kind: LinkKind, text: string
     scrollback: 10000,
     cursorBlink: true,
     allowProposedApi: true,
+    // macOS: 프로그램이 마우스를 쓰는 화면(claude)에서는 Option+드래그로 글자를 선택한다(다른 OS는 Shift+드래그)
+    macOptionClickForcesSelection: true,
     theme: THEMES[theme],
     linkHandler: osc8Handler(isMac, onLink),
   });

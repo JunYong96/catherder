@@ -13,7 +13,7 @@ import { getState, useStore } from './store';
 import { isAppShortcut } from './terminals';
 
 /**
- * 앱 단축키 (미결 22). Windows는 Ctrl, macOS는 Cmd.
+ * 앱 단축키 (미결 22). Windows는 Ctrl, macOS는 Cmd(탭 전환은 둘 다 Ctrl+Tab).
  * 캡처 단계에서 받는다: 터미널(xterm)이 포커스를 가진 채 오버레이가 열려도 Esc가 셸로 가지 않게 한다.
  */
 function onKeyDown(e: KeyboardEvent): void {
